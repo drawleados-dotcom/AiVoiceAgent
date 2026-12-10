@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Field, Input } from "@/components/ui/Form";
+import { Page } from "@/components/ui/Page";
+import { errorMessage } from "@/services/api";
+import { authApi } from "@/services/auth";
+import { useAuthStore } from "@/stores/authStore";
+import { toast } from "@/stores/toastStore";
+import { formatDateTime } from "@/utils/format";
+
+export default function ProfileSettings() {
+  const navigate = useNavigate();
+  const { user, setUser, logout } = useAuthStore();
+  const [name, setName] = useState(user?.name ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => setName(user?.name ?? ""), [user?.name]);
+
+  if (!user) return null;
+
+  const save = async () => {
+    if (!name.trim()) {
+      setError("Name is required.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      setUser(await authApi.updateProfile(name.trim()));
+      toast.success("Profile updated");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page className="flex max-w-3xl flex-col gap-4">
+      <Card>
+        <CardHeader title="Profile" />
+        <CardBody className="flex flex-col gap-5">
+          <div className="flex items-center gap-3">
+            <Avatar name={user.name} src={user.avatar_url} size={48} />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">{user.name}</div>
+              <div className="truncate text-sm text-muted">{user.email}</div>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name" error={error}>
+              {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />}
+            </Field>
+            <Field label="Email">{(id) => <Input id={id} value={user.email} readOnly disabled />}</Field>
+          </div>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-[13px] font-medium text-ink">Role</dt>
+              <dd className="mt-1.5">
+                <Badge tone="accent">{user.role.label}</Badge>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[13px] font-medium text-ink">Last sign-in</dt>
+              <dd className="mt-1.5 text-muted">{formatDateTime(user.last_login_at)}</dd>
+            </div>
+          </dl>
+          <div className="flex justify-end">
+            <Button variant="primary" loading={busy} disabled={name.trim() === user.name} onClick={save}>
+              Save
+            </Button>
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-ink">Sign out of this device</span>
+          <Button
+            variant="danger-ghost"
+            icon={LogOut}
+            onClick={async () => {
+              await logout();
+              navigate("/login", { replace: true });
+            }}
+          >
+            Sign out
+          </Button>
+        </CardBody>
+      </Card>
+    </Page>
+  );
+}

@@ -1,0 +1,33 @@
+[Unit]
+Description=AIOS API (FastAPI)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aios
+Group=aios
+WorkingDirectory=/opt/aios/backend
+EnvironmentFile=/opt/aios/backend/.env
+# Bound to localhost only; nginx is the only public entry point.
+# One worker: the login rate limiter and background tasks are in-process, and t3.micro has 1 GB RAM.
+ExecStart=/opt/aios/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --no-server-header
+Restart=on-failure
+RestartSec=5
+MemoryMax=450M
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/aios/backend
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

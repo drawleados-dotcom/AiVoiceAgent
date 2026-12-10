@@ -1,0 +1,262 @@
+import hmac
+
+from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import rate_limit
+from app.auth.deps import check_csrf, get_session, get_user_allow_password_change, load_session
+from app.auth.google import GoogleIdentity, google_enabled, verify_google_credential
+from app.auth.sessions import (
+    auth_response,
+    clear_session_cookie,
+    client_ip,
+    create_session,
+    extend_session,
+    set_session_cookie,
+)
+from app.core.config import settings
+from app.core.errors import AppError, not_found
+from app.core.security import hash_password, validate_password_strength, verify_password
+from app.database.base import utcnow
+from app.database.session import get_db
+from app.models.user import User, UserSession
+from app.schemas.auth import (
+    AuthProvidersOut,
+    AuthResponse,
+    ChangePasswordRequest,
+    GoogleCredentialRequest,
+    GoogleProviderOut,
+    LoginRequest,
+    NotificationPrefsUpdate,
+    ProfileUpdate,
+    SessionOut,
+    UserOut,
+)
+from app.schemas.common import OkResponse
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+_INVALID_LOGIN = "Incorrect email or password."
+
+
+@router.get("/providers", response_model=AuthProvidersOut)
+def providers() -> AuthProvidersOut:
+    enabled = google_enabled()
+    redirect = bool(settings.google_redirect_uri)
+    return AuthProvidersOut(
+        password=True,
+        google=GoogleProviderOut(
+            enabled=enabled,
+            client_id=settings.google_client_id if enabled else None,
+            ux_mode="redirect" if redirect else "popup",
+            login_uri=settings.google_redirect_uri if (enabled and redirect) else None,
+        ),
+    )
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> AuthResponse:
+    email = payload.email.strip().lower()
+    key = f"{client_ip(request)}|{email}"
+    rate_limit.check(key)
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash if user else None):
+        rate_limit.record_failure(key)
+        raise AppError(401, "invalid_credentials", _INVALID_LOGIN)
+
+    rate_limit.reset(key)
+    sess, token = create_session(db, user, request, "password")
+    set_session_cookie(response, token)
+    return auth_response(sess)
+
+
+def _google_user(db: Session, identity: GoogleIdentity) -> User:
+    user = db.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is None:
+        # Only pre-authorized accounts may sign in; Google sign-in never creates users.
+        user = db.scalar(select(User).where(User.email == identity.email))
+        if user is None or (user.google_sub and user.google_sub != identity.sub):
+            raise AppError(403, "google_not_authorized", "This Google account is not authorized for AIOS.")
+        user.google_sub = identity.sub
+        user.google_email = identity.email
+    if not user.is_active:
+        raise AppError(403, "account_disabled", "This account is disabled.")
+    if identity.picture:
+        user.avatar_url = identity.picture
+    return user
+
+
+@router.post("/google", response_model=AuthResponse)
+def google_login(
+    payload: GoogleCredentialRequest, request: Request, response: Response, db: Session = Depends(get_db)
+) -> AuthResponse:
+    identity = verify_google_credential(payload.credential)
+    user = _google_user(db, identity)
+    sess, token = create_session(db, user, request, "google")
+    set_session_cookie(response, token)
+    return auth_response(sess)
+
+
+@router.post("/google/callback", include_in_schema=False)
+def google_redirect_callback(
+    request: Request,
+    credential: str = Form(...),
+    g_csrf_token: str = Form(...),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Google Identity Services redirect mode (used when GOOGLE_REDIRECT_URI is set)."""
+    cookie = request.cookies.get("g_csrf_token", "")
+    target = settings.frontend_url.rstrip("/")
+    if not cookie or not hmac.compare_digest(cookie, g_csrf_token):
+        return RedirectResponse(f"{target}/login?error=google_csrf", status_code=303)
+    try:
+        user = _google_user(db, verify_google_credential(credential))
+    except AppError as exc:
+        return RedirectResponse(f"{target}/login?error={exc.code}", status_code=303)
+    _, token = create_session(db, user, request, "google")
+    resp = RedirectResponse(f"{target}/", status_code=303)
+    set_session_cookie(resp, token)
+    return resp
+
+
+@router.post("/logout", response_model=OkResponse)
+def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> OkResponse:
+    sess = load_session(request, db)
+    if sess is not None:
+        check_csrf(request, sess)
+        sess.revoked_at = utcnow()
+        db.commit()
+    clear_session_cookie(response)
+    return OkResponse()
+
+
+@router.get("/me", response_model=AuthResponse)
+def me(sess: UserSession = Depends(get_session)) -> AuthResponse:
+    return auth_response(sess)
+
+
+@router.post("/refresh", response_model=AuthResponse)
+def refresh(sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> AuthResponse:
+    extend_session(db, sess)
+    return auth_response(sess)
+
+
+@router.post("/change-password", response_model=AuthResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    sess: UserSession = Depends(get_session),
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    user = sess.user
+    if user.password_hash and not verify_password(payload.current_password or "", user.password_hash):
+        raise AppError(400, "invalid_current_password", "Current password is incorrect.")
+    problem = validate_password_strength(payload.new_password)
+    if problem:
+        raise AppError(400, "weak_password", problem)
+    if payload.current_password and payload.new_password == payload.current_password:
+        raise AppError(400, "password_reused", "Choose a password different from the current one.")
+
+    user.password_hash = hash_password(payload.new_password)
+    user.must_change_password = False
+    # Revoke every other session after a password change.
+    now = utcnow()
+    for other in db.scalars(
+        select(UserSession).where(
+            UserSession.user_id == user.id, UserSession.id != sess.id, UserSession.revoked_at.is_(None)
+        )
+    ):
+        other.revoked_at = now
+    db.commit()
+    return auth_response(sess)
+
+
+@router.put("/profile", response_model=UserOut)
+def update_profile(
+    payload: ProfileUpdate, user: User = Depends(get_user_allow_password_change), db: Session = Depends(get_db)
+) -> UserOut:
+    if user.must_change_password:
+        raise AppError(403, "password_change_required", "Change your temporary password to continue.")
+    user.name = payload.name.strip()
+    db.commit()
+    return UserOut.from_user(user)
+
+
+@router.put("/notification-preferences", response_model=UserOut)
+def update_notification_prefs(
+    payload: NotificationPrefsUpdate,
+    user: User = Depends(get_user_allow_password_change),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    if user.must_change_password:
+        raise AppError(403, "password_change_required", "Change your temporary password to continue.")
+    user.preferences = {**(user.preferences or {}), "notifications": payload.model_dump()}
+    db.commit()
+    return UserOut.from_user(user)
+
+
+@router.get("/sessions", response_model=list[SessionOut])
+def list_sessions(sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> list[SessionOut]:
+    now = utcnow()
+    rows = db.scalars(
+        select(UserSession)
+        .where(UserSession.user_id == sess.user_id, UserSession.revoked_at.is_(None), UserSession.expires_at > now)
+        .order_by(UserSession.last_seen_at.desc())
+    )
+    return [
+        SessionOut(
+            id=s.id,
+            auth_method=s.auth_method,
+            ip_address=s.ip_address,
+            user_agent=s.user_agent,
+            created_at=s.created_at,
+            last_seen_at=s.last_seen_at,
+            expires_at=s.expires_at,
+            current=s.id == sess.id,
+        )
+        for s in rows
+    ]
+
+
+@router.delete("/sessions/{session_id}", response_model=OkResponse)
+def revoke_session(session_id: int, sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> OkResponse:
+    target = db.get(UserSession, session_id)
+    if target is None or target.user_id != sess.user_id:
+        raise not_found("Session")
+    if target.id == sess.id:
+        raise AppError(400, "current_session", "Use sign out to end the current session.")
+    target.revoked_at = utcnow()
+    db.commit()
+    return OkResponse()
+
+
+@router.post("/google/link", response_model=UserOut)
+def link_google(
+    payload: GoogleCredentialRequest, sess: UserSession = Depends(get_session), db: Session = Depends(get_db)
+) -> UserOut:
+    user = sess.user
+    identity = verify_google_credential(payload.credential)
+    if identity.email != user.email:
+        raise AppError(400, "google_email_mismatch", "The Google account email must match your AIOS email.")
+    existing = db.scalar(select(User).where(User.google_sub == identity.sub, User.id != user.id))
+    if existing is not None:
+        raise AppError(409, "google_already_linked", "This Google account is linked to another user.")
+    user.google_sub = identity.sub
+    user.google_email = identity.email
+    if identity.picture:
+        user.avatar_url = identity.picture
+    db.commit()
+    return UserOut.from_user(user)
+
+
+@router.delete("/google/link", response_model=UserOut)
+def unlink_google(sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> UserOut:
+    user = sess.user
+    if not user.password_hash:
+        raise AppError(400, "no_password", "Set a password before unlinking Google, or you will be locked out.")
+    user.google_sub = None
+    user.google_email = None
+    db.commit()
+    return UserOut.from_user(user)

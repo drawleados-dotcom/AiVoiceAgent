@@ -1,0 +1,173 @@
+import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { GuestOnly, RequireAuth, RequirePasswordChange } from "@/components/auth/guards";
+import { PageLoader } from "@/components/ui/Feedback";
+import { Toaster } from "@/components/ui/Toaster";
+import { useViewportHeight } from "@/hooks/useViewportHeight";
+import { AppLayout, ModuleLayout } from "@/layouts/AppLayout";
+import { useAuthStore } from "@/stores/authStore";
+
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const ChangePasswordPage = lazy(() => import("@/pages/ChangePasswordPage"));
+const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
+
+const ChatPage = lazy(() => import("@/modules/chat/ChatPage"));
+
+const VoiceOverview = lazy(() => import("@/modules/voice/VoiceOverview"));
+const VoiceAgents = lazy(() => import("@/modules/voice/VoiceAgents"));
+const CallHistory = lazy(() => import("@/modules/voice/CallHistory"));
+const CallTranscripts = lazy(() => import("@/modules/voice/CallTranscripts"));
+const VoiceSettingsPage = lazy(() => import("@/modules/voice/VoiceSettingsPage"));
+
+const WaInbox = lazy(() => import("@/modules/whatsapp/Inbox"));
+const WaContacts = lazy(() => import("@/modules/whatsapp/Contacts"));
+const WaTemplates = lazy(() => import("@/modules/whatsapp/Templates"));
+const WaAutomation = lazy(() => import("@/modules/whatsapp/Automation"));
+const WaSettingsPage = lazy(() => import("@/modules/whatsapp/WhatsAppSettingsPage"));
+
+const OsOverview = lazy(() => import("@/modules/os/OsOverview"));
+const OsSystems = lazy(() => import("@/modules/os/ConnectedSystems"));
+const OsApi = lazy(() => import("@/modules/os/ApiConnections"));
+const OsActivity = lazy(() => import("@/modules/os/SystemActivity"));
+const OsActions = lazy(() => import("@/modules/os/AiActions"));
+const OsSettingsPage = lazy(() => import("@/modules/os/OsSettingsPage"));
+
+const TrackerOverview = lazy(() => import("@/modules/tracker/TrackerOverview"));
+const TrackerProjects = lazy(() => import("@/modules/tracker/Projects"));
+const TrackerTasks = lazy(() => import("@/modules/tracker/Tasks"));
+const TrackerBoard = lazy(() => import("@/modules/tracker/KanbanBoard"));
+const TrackerCalendar = lazy(() => import("@/modules/tracker/CalendarView"));
+const TrackerActivity = lazy(() => import("@/modules/tracker/TrackerActivity"));
+
+const SettingsProfile = lazy(() => import("@/modules/settings/ProfileSettings"));
+const SettingsAuth = lazy(() => import("@/modules/settings/AuthSettings"));
+const SettingsAi = lazy(() => import("@/modules/settings/AiSettings"));
+const SettingsVoice = lazy(() => import("@/modules/voice/VoiceSettingsPage"));
+const SettingsWhatsApp = lazy(() =>
+  import("@/modules/whatsapp/WhatsAppSettingsPage").then((m) => ({ default: m.WhatsAppSettingsFull })),
+);
+const SettingsOs = lazy(() => import("@/modules/os/OsSettingsPage"));
+const SettingsNotifications = lazy(() => import("@/modules/settings/NotificationSettings"));
+const SettingsApplication = lazy(() => import("@/modules/settings/ApplicationSettings"));
+
+const VOICE_TABS = [
+  { to: "/voice/overview", label: "Overview" },
+  { to: "/voice/agents", label: "Voice Agents" },
+  { to: "/voice/calls", label: "Call History" },
+  { to: "/voice/transcripts", label: "Call Transcripts" },
+  { to: "/voice/settings", label: "Voice Settings" },
+];
+
+const WA_TABS = [
+  { to: "/whatsapp/inbox", label: "Inbox" },
+  { to: "/whatsapp/contacts", label: "Contacts" },
+  { to: "/whatsapp/templates", label: "Templates" },
+  { to: "/whatsapp/automation", label: "Automation" },
+  { to: "/whatsapp/settings", label: "Settings" },
+];
+
+const OS_TABS = [
+  { to: "/os/overview", label: "Overview" },
+  { to: "/os/systems", label: "Connected Systems" },
+  { to: "/os/api", label: "API Connections" },
+  { to: "/os/activity", label: "System Activity" },
+  { to: "/os/actions", label: "AI Actions" },
+  { to: "/os/settings", label: "Settings" },
+];
+
+const TRACKER_TABS = [
+  { to: "/tracker/overview", label: "Overview" },
+  { to: "/tracker/projects", label: "Projects" },
+  { to: "/tracker/tasks", label: "Tasks" },
+  { to: "/tracker/board", label: "Kanban Board" },
+  { to: "/tracker/calendar", label: "Calendar" },
+  { to: "/tracker/activity", label: "Activity" },
+];
+
+const SETTINGS_TABS = [
+  { to: "/settings/profile", label: "Profile" },
+  { to: "/settings/authentication", label: "Authentication" },
+  { to: "/settings/ai", label: "AI Models" },
+  { to: "/settings/voice", label: "Voice" },
+  { to: "/settings/whatsapp", label: "WhatsApp" },
+  { to: "/settings/os", label: "OS Connections" },
+  { to: "/settings/notifications", label: "Notifications" },
+  { to: "/settings/application", label: "Application Settings" },
+];
+
+export default function App() {
+  useViewportHeight();
+  const init = useAuthStore((s) => s.init);
+  useEffect(() => {
+    void init();
+  }, [init]);
+
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<PageLoader className="app-height" />}>
+        <Routes>
+          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+          <Route path="/change-password" element={<RequirePasswordChange><ChangePasswordPage /></RequirePasswordChange>} />
+
+          <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+            <Route index element={<Navigate to="/chat" replace />} />
+            <Route path="chat/:conversationId?" element={<ChatPage />} />
+
+            <Route path="voice" element={<ModuleLayout tabs={VOICE_TABS} />}>
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<VoiceOverview />} />
+              <Route path="agents" element={<VoiceAgents />} />
+              <Route path="calls" element={<CallHistory />} />
+              <Route path="transcripts/:callId?" element={<CallTranscripts />} />
+              <Route path="settings" element={<VoiceSettingsPage />} />
+            </Route>
+
+            <Route path="whatsapp" element={<ModuleLayout tabs={WA_TABS} />}>
+              <Route index element={<Navigate to="inbox" replace />} />
+              <Route path="inbox/:conversationId?" element={<WaInbox />} />
+              <Route path="contacts" element={<WaContacts />} />
+              <Route path="templates" element={<WaTemplates />} />
+              <Route path="automation" element={<WaAutomation />} />
+              <Route path="settings" element={<WaSettingsPage />} />
+            </Route>
+
+            <Route path="os" element={<ModuleLayout tabs={OS_TABS} />}>
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<OsOverview />} />
+              <Route path="systems" element={<OsSystems />} />
+              <Route path="api" element={<OsApi />} />
+              <Route path="activity" element={<OsActivity />} />
+              <Route path="actions" element={<OsActions />} />
+              <Route path="settings" element={<OsSettingsPage />} />
+            </Route>
+
+            <Route path="tracker" element={<ModuleLayout tabs={TRACKER_TABS} />}>
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<TrackerOverview />} />
+              <Route path="projects" element={<TrackerProjects />} />
+              <Route path="tasks" element={<TrackerTasks />} />
+              <Route path="board" element={<TrackerBoard />} />
+              <Route path="calendar" element={<TrackerCalendar />} />
+              <Route path="activity" element={<TrackerActivity />} />
+            </Route>
+
+            <Route path="settings" element={<ModuleLayout tabs={SETTINGS_TABS} />}>
+              <Route index element={<Navigate to="profile" replace />} />
+              <Route path="profile" element={<SettingsProfile />} />
+              <Route path="authentication" element={<SettingsAuth />} />
+              <Route path="ai" element={<SettingsAi />} />
+              <Route path="voice" element={<SettingsVoice />} />
+              <Route path="whatsapp" element={<SettingsWhatsApp />} />
+              <Route path="os" element={<SettingsOs />} />
+              <Route path="notifications" element={<SettingsNotifications />} />
+              <Route path="application" element={<SettingsApplication />} />
+            </Route>
+
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
+      <Toaster />
+    </BrowserRouter>
+  );
+}

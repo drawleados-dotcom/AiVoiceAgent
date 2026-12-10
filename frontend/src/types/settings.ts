@@ -1,0 +1,72 @@
+export type AiProviderId = "openai" | "gemini" | "local";
+
+export interface AiSettings {
+  provider: "" | AiProviderId;
+  models: Record<AiProviderId, string>;
+  temperature: number | null;
+  system_prompt: string;
+  max_history_messages: number;
+}
+
+export interface VoiceSettings {
+  default_language: "en" | "ta";
+  default_voice: string;
+  record_calls: boolean;
+  max_call_minutes: number;
+  silence_timeout_seconds: number;
+}
+
+export interface WhatsAppSettings {
+  ai_reply_enabled: boolean;
+  ai_instructions: string;
+}
+
+export interface OsSettings {
+  request_timeout_seconds: number;
+  ai_planning_enabled: boolean;
+}
+
+export interface ApplicationSettings {
+  timezone: string;
+  date_format: "DD MMM YYYY" | "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
+  week_starts_on: "monday" | "sunday";
+}
+
+export interface AllSettings {
+  ai: AiSettings;
+  voice: VoiceSettings;
+  whatsapp: WhatsAppSettings;
+  os: OsSettings;
+  application: ApplicationSettings;
+}
+
+export interface AiProviderStatus {
+  id: AiProviderId;
+  label: string;
+  credentials_configured: boolean;
+  model: string;
+  configured: boolean;
+  active: boolean;
+}
+
+export interface IntegrationStatus {
+  id: string;
+  label: string;
+  state: "configured" | "not_configured" | "connected" | "error" | "partial";
+  detail: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationList {
+  unread: number;
+  items: NotificationItem[];
+}
