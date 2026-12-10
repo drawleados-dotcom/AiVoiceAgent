@@ -25,10 +25,6 @@ export function AuthCard({ children }: { children: React.ReactNode }) {
     <div className="app-height scroll-thin overflow-y-auto bg-surface">
       <div className="flex min-h-full items-center justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-[400px]">
-          <div className="mb-6 flex items-center justify-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-base font-bold text-white">A</span>
-            <span className="text-xl font-semibold tracking-tight text-ink">AIOS</span>
-          </div>
           <div className="rounded-xl border border-line bg-white p-5 shadow-sm sm:p-8">{children}</div>
         </div>
       </div>
