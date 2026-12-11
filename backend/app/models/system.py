@@ -21,7 +21,8 @@ class Notification(Base):
 
 
 class AppSetting(Base):
-    """Non-secret, server-side application settings (JSON per section)."""
+    """Server-side application settings (JSON per section). A secret kept in a value is
+    encrypted with app.core.crypto (e.g. the SMTP password under "email_smtp")."""
 
     __tablename__ = "app_settings"
 

@@ -11,10 +11,13 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.database.session import get_db
 from app.integrations import whatsapp as wa
+from app.integrations.email import EmailDeliveryError, SmtpConfig, send_email
 from app.integrations.voice import pipeline_status
 from app.models.os_manager import OsConnection
 from app.models.user import User
-from app.schemas.settings import SECTION_SCHEMAS, IntegrationStatus
+from app.schemas.settings import SECTION_SCHEMAS, EmailSettingsIn, EmailSettingsOut, EmailTestOut, IntegrationStatus
+from app.services import email_settings
+from app.services.activity import log_activity
 from app.services.ai import AIMessage, AIProviderError, build_provider, provider_statuses
 from app.services.settings_service import get_all, get_setting, set_setting
 
@@ -25,6 +28,75 @@ Manage = Depends(require_permission(SETTINGS_MANAGE))
 @router.get("")
 def read_settings(_: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     return get_all(db)
+
+
+# The email routes come before PUT /{section}, which would otherwise match PUT /email.
+def _email_out(db: Session, user: User) -> EmailSettingsOut:
+    cfg, source = email_settings.active_config(db)
+    return EmailSettingsOut(
+        source=source,
+        host=cfg.host,
+        port=cfg.port,
+        username=cfg.username,
+        from_address=cfg.from_address,
+        security=cfg.security,
+        has_password=source == "app" and bool(cfg.password),
+        env_configured=email_settings.env_config().enabled,
+        test_recipient=user.email,
+    )
+
+
+def _form_config(db: Session, payload: EmailSettingsIn) -> SmtpConfig:
+    return email_settings.build_config(
+        db,
+        host=payload.host,
+        port=payload.port,
+        username=payload.username,
+        password=payload.password,
+        from_address=payload.from_address,
+        security=payload.security,
+    )
+
+
+@router.get("/email", response_model=EmailSettingsOut)
+def read_email_settings(user: User = Manage, db: Session = Depends(get_db)) -> EmailSettingsOut:
+    return _email_out(db, user)
+
+
+@router.put("/email", response_model=EmailSettingsOut)
+def update_email_settings(payload: EmailSettingsIn, user: User = Manage, db: Session = Depends(get_db)) -> EmailSettingsOut:
+    cfg = _form_config(db, payload)
+    email_settings.save_config(db, cfg, user.id)
+    log_activity(
+        db, "settings", "email_updated", f"Email (SMTP) settings saved: {cfg.host}:{cfg.port}, from {cfg.from_address}.", user_id=user.id
+    )
+    db.commit()
+    return _email_out(db, user)
+
+
+@router.delete("/email", response_model=EmailSettingsOut)
+def delete_email_settings(user: User = Manage, db: Session = Depends(get_db)) -> EmailSettingsOut:
+    if email_settings.delete_config(db):
+        log_activity(db, "settings", "email_removed", "Email (SMTP) settings removed from the app.", user_id=user.id)
+        db.commit()
+    return _email_out(db, user)
+
+
+@router.post("/email/test", response_model=EmailTestOut)
+def test_email_settings(payload: EmailSettingsIn, user: User = Manage, db: Session = Depends(get_db)) -> EmailTestOut:
+    """Send a test email to the signed-in admin with the form's values, without saving them."""
+    cfg = _form_config(db, payload)
+    try:
+        send_email(
+            cfg,
+            user.email,
+            f"{settings.app_name} test email",
+            f"Hi {user.name},\n\nThis is a test email from {settings.app_name}. "
+            f"Email delivery works: verification codes can be sent from {cfg.from_address}.\n",
+        )
+    except EmailDeliveryError as exc:
+        raise AppError(502, "email_failed", exc.message) from exc
+    return EmailTestOut(ok=True, to=user.email)
 
 
 @router.put("/{section}")
@@ -70,12 +142,17 @@ def integrations(_: User = Depends(get_current_user), db: Session = Depends(get_
         )
     )
 
+    smtp, smtp_source = email_settings.active_config(db)
     out.append(
         IntegrationStatus(
             id="email",
             label="Email (SMTP)",
-            state="configured" if settings.email_enabled else "not_configured",
-            detail=f"Sending from {settings.smtp_from}" if settings.email_enabled else "SMTP_HOST and SMTP_FROM missing",
+            state="configured" if smtp.enabled else "not_configured",
+            detail=(
+                f"Sending from {smtp.from_address}" + (" (set in .env)" if smtp_source == "env" else "")
+                if smtp.enabled
+                else "Set it up in Settings → Email"
+            ),
         )
     )
 

@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Development only. Ignored (and rejected) when APP_ENV=production.
     admin_bootstrap_password: str = ""
 
-    # Email (SMTP), used for verification codes
+    # Email (SMTP), used for verification codes. Settings saved in Settings → Email take precedence.
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
@@ -110,10 +110,6 @@ class Settings(BaseSettings):
         return self.cookie_secure if self.cookie_secure is not None else self.is_production
 
     @property
-    def email_enabled(self) -> bool:
-        return bool(self.smtp_host and self.smtp_from)
-
-    @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
 
@@ -141,8 +137,11 @@ def validate_settings(s: "Settings") -> list[str]:
             raise ConfigurationError("COOKIE_SECURE must be true in production.")
         if s.is_sqlite:
             warnings.append("SQLite is configured in production. Use PostgreSQL.")
-        if not s.email_enabled:
-            warnings.append("SMTP is not configured (SMTP_HOST, SMTP_FROM); email verification is unavailable.")
+        if not (s.smtp_host and s.smtp_from):
+            warnings.append(
+                "SMTP_HOST and SMTP_FROM are not set. Unless an admin sets up Settings → Email, "
+                "email verification codes cannot be sent."
+            )
     elif s.admin_bootstrap_password:
         warnings.append(
             "ADMIN_BOOTSTRAP_PASSWORD is set. It is a temporary credential and must be rotated after first login."

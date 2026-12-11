@@ -15,6 +15,7 @@ from app.core.errors import AppError
 from app.database.base import utcnow
 from app.integrations.email import EmailDeliveryError, send_email
 from app.models.user import EmailVerification, User
+from app.services.email_settings import active_config
 
 log = logging.getLogger("aios.email")
 
@@ -36,8 +37,11 @@ def email_in_use(db: Session, email: str, *, exclude_user_id: int) -> bool:
 def send_code(db: Session, user: User, email: str) -> tuple[EmailVerification, str]:
     """Create a code for `email` and deliver it. Returns (verification, delivery) where
     delivery is "email", or "log" in development when SMTP is not configured."""
-    if not settings.email_enabled and settings.is_production:
-        raise AppError(503, "email_not_configured", "Email delivery is not configured on the server.")
+    smtp, _source = active_config(db)
+    if not smtp.enabled and settings.is_production:
+        raise AppError(
+            503, "email_not_configured", "Email delivery isn't set up yet. An admin can set it up in Settings → Email."
+        )
 
     now = utcnow()
     last = db.scalar(
@@ -72,9 +76,10 @@ def send_code(db: Session, user: User, email: str) -> tuple[EmailVerification, s
     db.flush()
 
     minutes = int(CODE_TTL.total_seconds() // 60)
-    if settings.email_enabled:
+    if smtp.enabled:
         try:
             send_email(
+                smtp,
                 email,
                 f"{code} is your {settings.app_name} verification code",
                 f"Hi {user.name},\n\n"
@@ -83,7 +88,10 @@ def send_code(db: Session, user: User, email: str) -> tuple[EmailVerification, s
             )
         except EmailDeliveryError as exc:
             db.rollback()
-            raise AppError(502, "email_failed", str(exc)) from exc
+            # The detailed reason (host, port) is logged; an admin sees it with Settings → Email → Send test email.
+            raise AppError(
+                502, "email_failed", "The email could not be sent. An admin can check Settings → Email."
+            ) from exc
         delivery = "email"
     else:
         # Development only (production is refused above): no SMTP, so print the code for the developer.

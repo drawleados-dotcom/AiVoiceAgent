@@ -40,6 +40,31 @@ export interface AllSettings {
   application: ApplicationSettings;
 }
 
+export type SmtpSecurity = "starttls" | "ssl" | "none";
+
+/** Settings → Email. `source`: "app" saved here, "env" SMTP_* in backend/.env, "none" not set up. */
+export interface EmailSettings {
+  source: "app" | "env" | "none";
+  host: string;
+  port: number;
+  username: string;
+  from_address: string;
+  security: SmtpSecurity;
+  has_password: boolean;
+  env_configured: boolean;
+  test_recipient: string;
+}
+
+export interface EmailSettingsInput {
+  host: string;
+  port: number;
+  username: string;
+  /** null keeps the password saved in the app. */
+  password: string | null;
+  from_address: string;
+  security: SmtpSecurity;
+}
+
 export interface AiProviderStatus {
   id: AiProviderId;
   label: string;

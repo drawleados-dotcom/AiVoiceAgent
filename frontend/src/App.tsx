@@ -46,6 +46,7 @@ const SettingsWhatsApp = lazy(() =>
   import("@/modules/whatsapp/WhatsAppSettingsPage").then((m) => ({ default: m.WhatsAppSettingsFull })),
 );
 const SettingsOs = lazy(() => import("@/modules/os/OsSettingsPage"));
+const SettingsEmail = lazy(() => import("@/modules/settings/EmailSettings"));
 const SettingsNotifications = lazy(() => import("@/modules/settings/NotificationSettings"));
 const SettingsApplication = lazy(() => import("@/modules/settings/ApplicationSettings"));
 
@@ -94,6 +95,7 @@ const SETTINGS_TABS = [
   { to: "/settings/ai", label: "AI Models" },
   { to: "/settings/voice", label: "Voice" },
   { to: "/settings/whatsapp", label: "WhatsApp" },
+  { to: "/settings/email", label: "Email" },
   { to: "/settings/os", label: "OS Connections" },
   { to: "/settings/notifications", label: "Notifications" },
   { to: "/settings/application", label: "Application Settings" },
@@ -172,6 +174,7 @@ export default function App() {
               <Route path="ai" element={<SettingsAi />} />
               <Route path="voice" element={<SettingsVoice />} />
               <Route path="whatsapp" element={<SettingsWhatsApp />} />
+              <Route path="email" element={<SettingsEmail />} />
               <Route path="os" element={<SettingsOs />} />
               <Route path="notifications" element={<SettingsNotifications />} />
               <Route path="application" element={<SettingsApplication />} />

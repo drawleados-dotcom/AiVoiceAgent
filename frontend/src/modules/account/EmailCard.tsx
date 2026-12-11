@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { EmailProviderIcon, PROVIDER_LABELS, emailProvider } from "@/components/auth/ProviderMarks";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -16,11 +17,15 @@ import { formatDate } from "@/utils/format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Sending failed because of the server's email setup, which an admin fixes in Settings → Email. */
+const SETUP_ERRORS = new Set(["email_not_configured", "email_failed"]);
+
 type Mode = "verify" | "change";
 
 /** Send a one-time code, then confirm it. "verify" checks the current email; "change" switches to a new one. */
 function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => void }) {
   const { user, setUser } = useAuthStore();
+  const navigate = useNavigate();
   const [newEmail, setNewEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -28,9 +33,11 @@ function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => v
   const [cooldown, setCooldown] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
 
   useEffect(() => {
     if (!mode) return;
+    setNeedsSetup(false);
     setNewEmail("");
     setPassword("");
     setCode("");
@@ -47,6 +54,7 @@ function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => v
 
   if (!user) return null;
   const needsPassword = mode === "change" && user.has_password;
+  const canSetUpEmail = user.role.permissions.some((p) => p === "*" || p === "settings.*" || p === "settings.manage");
 
   const sendCode = async () => {
     const errs: Record<string, string> = {};
@@ -59,6 +67,7 @@ function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => v
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
+    setNeedsSetup(false);
     try {
       const info = await authApi.sendEmailCode(mode === "change" ? target : null, needsPassword ? password : null);
       setSent(info);
@@ -74,7 +83,10 @@ function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => v
         const wait = Number(/(\d+) seconds/.exec(msg)?.[1] ?? 0);
         if (wait) setCooldown(wait);
         setErrors({ form: msg });
-      } else setErrors({ form: msg });
+      } else {
+        setErrors({ form: msg });
+        setNeedsSetup(SETUP_ERRORS.has(c));
+      }
     } finally {
       setBusy(false);
     }
@@ -129,7 +141,26 @@ function EmailCodeModal({ mode, onClose }: { mode: Mode | null; onClose: () => v
       }
     >
       <div className="flex flex-col gap-4">
-        {errors.form && <Notice tone="danger">{errors.form}</Notice>}
+        {errors.form && (
+          <Notice
+            tone="danger"
+            action={
+              needsSetup && canSetUpEmail ? (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    navigate("/settings/email");
+                  }}
+                >
+                  Set up email
+                </Button>
+              ) : undefined
+            }
+          >
+            {errors.form}
+          </Notice>
+        )}
         {!sent ? (
           mode === "change" ? (
             <>

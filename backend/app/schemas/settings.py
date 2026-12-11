@@ -1,7 +1,8 @@
 from datetime import datetime
+from email.utils import parseaddr
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AiModels(BaseModel):
@@ -49,6 +50,60 @@ SECTION_SCHEMAS: dict[str, type[BaseModel]] = {
     "os": OsSettingsIn,
     "application": ApplicationSettingsIn,
 }
+
+
+class EmailSettingsIn(BaseModel):
+    host: str = Field(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9._:-]+$")
+    port: int = Field(default=587, ge=1, le=65535)
+    username: str = Field(default="", max_length=254)
+    # Blank keeps the password saved in the app.
+    password: str | None = Field(default=None, max_length=256)
+    from_address: str = Field(min_length=3, max_length=320)
+    security: Literal["starttls", "ssl", "none"] = "starttls"
+
+    @field_validator("host", "username", "from_address", mode="before")
+    @classmethod
+    def _strip(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("username", "password")
+    @classmethod
+    def _single_line(cls, v: str | None) -> str | None:
+        if v and ("\r" in v or "\n" in v):
+            raise ValueError("Must be a single line.")
+        return v
+
+    @field_validator("from_address")
+    @classmethod
+    def _sender(cls, v: str) -> str:
+        if "\r" in v or "\n" in v:
+            raise ValueError("Must be a single line.")
+        _, addr = parseaddr(v)
+        local, _, domain = addr.rpartition("@")
+        if not local or "." not in domain:
+            raise ValueError("Enter an email address, e.g. AIOS <no-reply@example.com> or no-reply@example.com.")
+        return v
+
+
+class EmailSettingsOut(BaseModel):
+    # "app": saved in Settings → Email; "env": SMTP_* in backend/.env; "none": not set up.
+    source: Literal["app", "env", "none"]
+    host: str
+    port: int
+    username: str
+    from_address: str
+    security: Literal["starttls", "ssl", "none"]
+    # A password is saved in the app (never returned).
+    has_password: bool
+    # SMTP_* in backend/.env is complete, so it is used when the app settings are removed.
+    env_configured: bool
+    # Test emails go to the signed-in admin.
+    test_recipient: str
+
+
+class EmailTestOut(BaseModel):
+    ok: bool
+    to: str
 
 
 class IntegrationStatus(BaseModel):
