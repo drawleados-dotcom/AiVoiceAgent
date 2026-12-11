@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { listenOnce, speechCtor, SpeechQueue, unlockAudio, type SpeechLang } from "@/modules/chat/voice";
+import {
+  checkMic,
+  describeSpeechError,
+  FATAL_SPEECH_ERRORS,
+  HELP_TOAST_MS,
+  listenOnce,
+  speechCtor,
+  SpeechQueue,
+  unlockAudio,
+  type SpeechLang,
+} from "@/modules/chat/voice";
 import { chatApi, fetchSpeech } from "@/services/chat";
 import { toast } from "@/stores/toastStore";
 
@@ -26,6 +36,10 @@ export function useVoiceChat({ lang, onUtterance, onStopReply }: Options) {
   const listenRef = useRef<{ finish: () => void; cancel: () => void } | null>(null);
   const queueRef = useRef<SpeechQueue | null>(null);
   const aiVoiceRef = useRef(true);
+  /** Waiting for the microphone check that starts a conversation. */
+  const startingRef = useRef(false);
+  /** Bumped by end and unmount, so a microphone check still pending then starts nothing. */
+  const startSeqRef = useRef(0);
   const langRef = useRef(lang);
   langRef.current = lang;
   const optsRef = useRef({ onUtterance, onStopReply });
@@ -44,6 +58,7 @@ export function useVoiceChat({ lang, onUtterance, onStopReply }: Options) {
   };
 
   const end = () => {
+    startSeqRef.current++;
     stopAll();
     set("off");
     setHeard("");
@@ -67,12 +82,16 @@ export function useVoiceChat({ lang, onUtterance, onStopReply }: Options) {
       error: (code) => {
         listenRef.current = null;
         if (phaseRef.current !== "listening") return;
-        if (code === "not-allowed" || code === "service-not-allowed") {
-          toast.error("Microphone access is blocked. Allow it in the browser's address bar to talk to AIOS.");
-          return end();
+        if (FATAL_SPEECH_ERRORS.has(code)) {
+          end();
+          void describeSpeechError(code).then((msg) => msg && toast.error(msg, HELP_TOAST_MS));
+          return;
         }
-        if (code !== "no-speech") toast.error("I couldn't hear you. Tap the mic to try again.");
         set("paused");
+        if (code === "no-speech") return;
+        void describeSpeechError(code).then((msg) =>
+          msg ? toast.error(msg, HELP_TOAST_MS) : toast.error("I couldn't hear you. Tap the mic to try again."),
+        );
       },
     });
   };
@@ -83,15 +102,22 @@ export function useVoiceChat({ lang, onUtterance, onStopReply }: Options) {
   };
 
   const start = () => {
-    if (!supported) return;
-    unlockAudio();
-    aiVoiceRef.current = true;
-    setBrowserVoice(false);
-    chatApi
-      .voice()
-      .then((v) => !v.ai_voice && switchToBrowserVoice())
-      .catch(() => undefined);
-    listen();
+    if (!supported || startingRef.current || phaseRef.current !== "off") return;
+    unlockAudio(); // in the tap itself, before anything async
+    startingRef.current = true;
+    const seq = startSeqRef.current;
+    void checkMic().then((problem) => {
+      startingRef.current = false;
+      if (seq !== startSeqRef.current) return;
+      if (problem) return toast.error(problem, HELP_TOAST_MS);
+      aiVoiceRef.current = true;
+      setBrowserVoice(false);
+      chatApi
+        .voice()
+        .then((v) => !v.ai_voice && switchToBrowserVoice())
+        .catch(() => undefined);
+      listen();
+    });
   };
 
   /** The big button: done talking / interrupt / talk again. */
@@ -144,6 +170,7 @@ export function useVoiceChat({ lang, onUtterance, onStopReply }: Options) {
 
   useEffect(
     () => () => {
+      startSeqRef.current++;
       listenRef.current?.cancel();
       queueRef.current?.stop();
     },

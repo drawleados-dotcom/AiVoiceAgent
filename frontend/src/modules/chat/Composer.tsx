@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, AudioLines, FileText, Mic, Paperclip, Square, X } from "lucide-react";
-import { speechCtor, type SpeechLang, type SpeechRecognitionLike } from "@/modules/chat/voice";
+import {
+  checkMic,
+  describeSpeechError,
+  HELP_TOAST_MS,
+  speechCtor,
+  type SpeechLang,
+  type SpeechRecognitionLike,
+} from "@/modules/chat/voice";
 import { toast } from "@/stores/toastStore";
 import type { ChatAttachment } from "@/types/chat";
 import { cn } from "@/utils/cn";
@@ -33,6 +40,10 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
   const fileRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const baseRef = useRef("");
+  const textRef = useRef(text);
+  textRef.current = text;
+  /** Waiting for the microphone check before dictation starts. */
+  const startingRef = useRef(false);
   const Speech = speechCtor();
 
   const resize = () => {
@@ -96,17 +107,24 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const toggleMic = () => {
-    if (!Speech) return;
+  const toggleMic = async () => {
+    if (!Speech || startingRef.current) return;
     if (listening) {
       recRef.current?.stop();
+      return;
+    }
+    startingRef.current = true;
+    const problem = await checkMic();
+    startingRef.current = false;
+    if (problem) {
+      toast.error(problem, HELP_TOAST_MS);
       return;
     }
     const rec = new Speech();
     rec.lang = lang;
     rec.interimResults = true;
     rec.continuous = true;
-    baseRef.current = text;
+    baseRef.current = textRef.current;
     rec.onresult = (e) => {
       let transcript = "";
       for (let i = 0; i < e.results.length; i++) transcript += e.results[i][0].transcript;
@@ -114,8 +132,10 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
       setText(base + (base && !base.endsWith(" ") ? " " : "") + transcript.trim());
     };
     rec.onerror = (e) => {
-      if (e.error === "not-allowed") toast.error("Microphone access was blocked.");
-      else if (e.error !== "aborted" && e.error !== "no-speech") toast.error("Voice input stopped.");
+      if (e.error === "aborted" || e.error === "no-speech") return;
+      void describeSpeechError(e.error).then((msg) =>
+        msg ? toast.error(msg, HELP_TOAST_MS) : toast.error("Voice input stopped."),
+      );
     };
     rec.onend = () => {
       setListening(false);
@@ -179,7 +199,7 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
                   type="button"
                   className={cn(iconBtn, listening && "bg-danger-soft text-danger hover:bg-danger-soft hover:text-danger")}
                   disabled={disabled}
-                  onClick={toggleMic}
+                  onClick={() => void toggleMic()}
                   aria-label={listening ? "Stop voice input" : "Voice input"}
                   aria-pressed={listening}
                   title={listening ? "Stop voice input" : "Voice input"}

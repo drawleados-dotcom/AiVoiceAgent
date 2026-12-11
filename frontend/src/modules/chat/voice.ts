@@ -22,6 +22,108 @@ export function speechCtor(): SpeechCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** How long a toast that tells the user what to change stays up. */
+export const HELP_TOAST_MS = 15_000;
+
+type MicProblem = "insecure" | "embedded" | "blocked" | "dismissed" | "refused" | "system" | "no-device" | "busy";
+
+async function micPermission(): Promise<PermissionState | null> {
+  try {
+    return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state;
+  } catch {
+    return null;
+  }
+}
+
+/** False when the page sits in a frame that may not use the microphone. */
+function micAllowedInFrame(): boolean {
+  type Policy = { allowsFeature: (feature: string) => boolean };
+  const d = document as unknown as { permissionsPolicy?: Policy; featurePolicy?: Policy };
+  const policy = d.permissionsPolicy ?? d.featurePolicy;
+  return policy ? policy.allowsFeature("microphone") : true;
+}
+
+async function findMicProblem(probe: boolean): Promise<MicProblem | null> {
+  if (!window.isSecureContext) return "insecure";
+  if (!micAllowedInFrame()) return "embedded";
+  if (!probe && (await micPermission()) === "granted") return null;
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  try {
+    // Shows the browser's permission prompt if the user hasn't answered it yet.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    return null;
+  } catch (e) {
+    const name = e instanceof DOMException ? e.name : "";
+    if (name === "NotFoundError" || name === "OverconstrainedError") return "no-device";
+    if (name === "NotReadableError" || name === "AbortError") return "busy";
+    if (name !== "NotAllowedError" && name !== "SecurityError") return null;
+    // Chrome/Edge say "Permission denied by system" when the OS privacy settings block the
+    // browser, and "Permission dismissed" when the prompt was closed without an answer.
+    const message = (e as Error).message;
+    if (/system/i.test(message)) return "system";
+    if (/dismiss/i.test(message)) return "dismissed";
+    const state = await micPermission();
+    if (state === "prompt") return "dismissed";
+    return state === "granted" ? "refused" : "blocked";
+  }
+}
+
+function micProblemMessage(problem: MicProblem): string {
+  const ua = navigator.userAgent;
+  switch (problem) {
+    case "insecure":
+      return "The microphone only works when AIOS is opened over https.";
+    case "embedded":
+      return "This window isn't allowed to use the microphone. Open AIOS in its own Chrome or Edge tab.";
+    case "blocked":
+      return "The microphone is blocked for this site. Click the icon to the left of the web address, set Microphone to Allow, then try again.";
+    case "dismissed":
+      return "AIOS needs your microphone to hear you. Try again and choose Allow when the browser asks. If it doesn't ask, click the icon to the left of the web address and set Microphone to Allow.";
+    case "refused":
+      return "The browser refused the microphone. Reload the page and try again.";
+    case "system":
+      if (/Windows/i.test(ua))
+        return "Windows is blocking the microphone. Open Settings → Privacy & security → Microphone, turn on microphone access and “Let desktop apps access your microphone”, then try again.";
+      if (/Mac OS X|Macintosh/i.test(ua) && !/Mobile/i.test(ua))
+        return "macOS is blocking the microphone. Open System Settings → Privacy & Security → Microphone, turn on your browser, then try again.";
+      return "Your device is blocking the browser from using the microphone. Allow it in the device's privacy settings, then try again.";
+    case "no-device":
+      return "No microphone was found. Connect one and try again.";
+    case "busy":
+      return "The microphone couldn't start. It may be in use by another app: close that app and try again.";
+  }
+}
+
+/** Ask for the microphone (the browser prompts the first time). Returns what the user must fix,
+ * or null when it can be used. `probe` opens it even when the site already has permission, to
+ * find a block outside the browser. */
+export async function checkMic(probe = false): Promise<string | null> {
+  const problem = await findMicProblem(probe);
+  return problem ? micProblemMessage(problem) : null;
+}
+
+const SPEECH_ERRORS: Record<string, string> = {
+  "not-allowed": "This browser won't run speech recognition. Open AIOS in Chrome or Edge to talk.",
+  "service-not-allowed": "This browser doesn't offer speech recognition. Open AIOS in Chrome or Edge to talk.",
+  "audio-capture": "No microphone was found. Connect one and try again.",
+  network: "The browser's speech service couldn't be reached. Check your connection, or use Chrome or Edge.",
+  "language-not-supported": "This browser can't recognise that language. Switch the language, or use Chrome or Edge.",
+};
+
+/** Speech errors that mean listening can't work until the user changes something. */
+export const FATAL_SPEECH_ERRORS = new Set(["not-allowed", "service-not-allowed", "audio-capture"]);
+
+/** Words for a speech recognition error; null for errors not worth reporting. Errors that can come
+ * from the microphone check it first, so the message names the real cause. */
+export async function describeSpeechError(code: string): Promise<string | null> {
+  if (FATAL_SPEECH_ERRORS.has(code)) {
+    const mic = await checkMic(true);
+    if (mic) return mic;
+  }
+  return SPEECH_ERRORS[code] ?? null;
+}
+
 /** Listen for one utterance; the browser ends it after a pause. `cancel` ends without a result. */
 export function listenOnce(
   lang: SpeechLang,
@@ -212,35 +314,41 @@ export class SpeechQueue {
       this.started = true;
       this.opts.onStart();
     }
-    if (blob) await this.playBlob(blob);
-    else await this.speakWithBrowser(clip.text);
+    const played = blob ? await this.playBlob(blob) : false;
+    if (this.stopped) return;
+    if (!played) {
+      // The AI voice clip wouldn't play (blocked or unreadable): say it with the browser's voice.
+      if (blob) this.opts.onFallback();
+      await this.speakWithBrowser(clip.text);
+    }
     if (!this.stopped) void this.playNext();
   }
 
+  /** Resolves true when the clip played (or was cut short), false when it couldn't play. */
   private playBlob(blob: Blob) {
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       const url = URL.createObjectURL(blob);
       const a = getPlayer();
       a.src = url;
       this.audio = a;
       // Safety net: continue even if the browser never reports the end.
-      let timer = window.setTimeout(() => done(), 60_000);
-      const done = () => {
+      let timer = window.setTimeout(() => done(true), 60_000);
+      const done = (ok: boolean) => {
         window.clearTimeout(timer);
         a.onended = a.onerror = a.onloadedmetadata = null;
         URL.revokeObjectURL(url);
         this.wake = null;
-        resolve();
+        resolve(ok);
       };
-      this.wake = done;
-      a.onended = done;
-      a.onerror = done;
+      this.wake = () => done(true);
+      a.onended = () => done(true);
+      a.onerror = () => done(false);
       a.onloadedmetadata = () => {
         if (!Number.isFinite(a.duration)) return;
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => done(), (a.duration + 3) * 1000);
+        timer = window.setTimeout(() => done(true), (a.duration + 3) * 1000);
       };
-      a.play().catch(done);
+      a.play().catch(() => done(false));
     });
   }
 
