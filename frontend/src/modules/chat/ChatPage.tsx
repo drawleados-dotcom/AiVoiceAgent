@@ -10,6 +10,9 @@ import { useBreakpoint } from "@/hooks/useMediaQuery";
 import { Composer } from "@/modules/chat/Composer";
 import { ConversationList } from "@/modules/chat/ConversationList";
 import { MessageItem } from "@/modules/chat/MessageItem";
+import { useVoiceChat } from "@/modules/chat/useVoiceChat";
+import type { SpeechLang } from "@/modules/chat/voice";
+import { VoiceBar } from "@/modules/chat/VoiceBar";
 import { errorMessage, isApiError } from "@/services/api";
 import { chatApi, streamChat, type ChatStreamRequest } from "@/services/chat";
 import { toast } from "@/stores/toastStore";
@@ -17,6 +20,9 @@ import type { ChatAttachment, ChatMessage, ChatStatus, Conversation } from "@/ty
 
 let tempSeq = 0;
 const tempId = () => -(++tempSeq + Date.now());
+
+const LANG_KEY = "aios.chat.voiceLang";
+const savedLang = (): SpeechLang => (localStorage.getItem(LANG_KEY) === "ta-IN" ? "ta-IN" : "en-IN");
 
 export default function ChatPage() {
   const navigate = useNavigate();
@@ -34,6 +40,11 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loadingConv, setLoadingConv] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [lang, setLangState] = useState<SpeechLang>(savedLang);
+  const setLang = (l: SpeechLang) => {
+    setLangState(l);
+    localStorage.setItem(LANG_KEY, l);
+  };
 
   const abortRef = useRef<AbortController | null>(null);
   const streamingRef = useRef(false);
@@ -107,7 +118,7 @@ export default function ChatPage() {
 
   const stop = () => abortRef.current?.abort();
 
-  const runStream = async (body: ChatStreamRequest, tempAssistantId: number, tempUserId?: number): Promise<boolean> => {
+  const runStream = async (body: ChatStreamRequest, tempAssistantId: number, tempUserId?: number, voiceTurn = false): Promise<boolean> => {
     const controller = new AbortController();
     abortRef.current = controller;
     streamingRef.current = true;
@@ -134,17 +145,25 @@ export default function ChatPage() {
             );
             assistantId = meta.assistant_message.id;
             upsertConversation(meta.conversation);
+            if (voiceTurn) voice.replyStart();
             if (body.conversation_id === null) {
               skipLoadRef.current = meta.conversation.id;
               navigate(`/chat/${meta.conversation.id}`, { replace: true });
             }
           },
-          onDelta: (text) => patchAssistant((m) => ({ ...m, content: m.content + text })),
+          onDelta: (text) => {
+            patchAssistant((m) => ({ ...m, content: m.content + text }));
+            if (voiceTurn) voice.replyDelta(text);
+          },
           onDone: (msg) => {
             patchAssistant((m) => msg ?? { ...m, status: "complete" });
+            if (voiceTurn) voice.replyDone();
             if (conversation) upsertConversation({ ...conversation, last_message_at: new Date().toISOString() });
           },
-          onError: (err) => patchAssistant((m) => err.assistant_message ?? { ...m, status: "error", error: err.message }),
+          onError: (err) => {
+            patchAssistant((m) => err.assistant_message ?? { ...m, status: "error", error: err.message });
+            if (voiceTurn) voice.replyFailed();
+          },
         },
         controller.signal,
       );
@@ -164,6 +183,7 @@ export default function ChatPage() {
         return false;
       }
       patchAssistant((m) => ({ ...m, status: "error", error: errorMessage(e) }));
+      if (voiceTurn) voice.replyFailed();
       return true;
     } finally {
       streamingRef.current = false;
@@ -172,7 +192,7 @@ export default function ChatPage() {
     }
   };
 
-  const send = async (text: string, attachments: ChatAttachment[]) => {
+  const send = async (text: string, attachments: ChatAttachment[], voiceTurn = false) => {
     if (streamingRef.current) return false;
     const now = new Date().toISOString();
     const userTemp: ChatMessage = {
@@ -190,7 +210,7 @@ export default function ChatPage() {
     const assistantTemp: ChatMessage = { ...userTemp, id: tempId(), role: "assistant", content: "", status: "streaming", attachments: [] };
     stickRef.current = true;
     setMessages((ms) => [...ms, userTemp, assistantTemp]);
-    return runStream({ conversation_id: activeId, message: text, attachments }, assistantTemp.id, userTemp.id);
+    return runStream({ conversation_id: activeId, message: text, attachments, voice: voiceTurn }, assistantTemp.id, userTemp.id, voiceTurn);
   };
 
   const regenerate = async () => {
@@ -216,15 +236,19 @@ export default function ChatPage() {
     await runStream({ conversation_id: activeId, regenerate: true }, temp.id);
   };
 
+  const voice = useVoiceChat({ lang, onUtterance: (text) => send(text, [], true), onStopReply: stop });
+
   const selectConversation = (id: number) => {
     setHistoryOpen(false);
     if (id === activeId) return;
+    voice.end();
     abortRef.current?.abort();
     navigate(`/chat/${id}`);
   };
 
   const newChat = () => {
     setHistoryOpen(false);
+    voice.end();
     abortRef.current?.abort();
     setMessages([]);
     navigate("/chat");
@@ -352,14 +376,21 @@ export default function ChatPage() {
           </div>
         )}
 
-        <Composer
-          disabled={!configured}
-          placeholder={configured ? "Message AIOS" : "AI provider not configured"}
-          streaming={streaming}
-          onSend={send}
-          onStop={stop}
-          focusKey={activeId}
-        />
+        {voice.active ? (
+          <VoiceBar voice={voice} lang={lang} onLangChange={setLang} />
+        ) : (
+          <Composer
+            disabled={!configured}
+            placeholder={configured ? "Message AIOS" : "AI provider not configured"}
+            streaming={streaming}
+            onSend={(text, attachments) => send(text, attachments)}
+            onStop={stop}
+            focusKey={activeId}
+            lang={lang}
+            onLangChange={setLang}
+            onVoice={voice.supported ? voice.start : undefined}
+          />
+        )}
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, FileText, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, FileText, Mic, Paperclip, Square, X } from "lucide-react";
+import { speechCtor, type SpeechLang, type SpeechRecognitionLike } from "@/modules/chat/voice";
 import { toast } from "@/stores/toastStore";
 import type { ChatAttachment } from "@/types/chat";
 import { cn } from "@/utils/cn";
@@ -10,24 +11,6 @@ const MAX_BYTES = 100_000;
 const ACCEPT =
   ".txt,.md,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.go,.rs,.rb,.php,.sql,.sh,.ini,.toml,.env.example";
 
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  start: () => void;
-  stop: () => void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-}
-
-type SpeechCtor = new () => SpeechRecognitionLike;
-
-function speechCtor(): SpeechCtor | null {
-  const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 interface ComposerProps {
   disabled: boolean;
   placeholder: string;
@@ -35,13 +18,17 @@ interface ComposerProps {
   onSend: (text: string, attachments: ChatAttachment[]) => Promise<boolean>;
   onStop: () => void;
   focusKey?: unknown;
+  /** Language for voice input and voice conversation. */
+  lang: SpeechLang;
+  onLangChange: (lang: SpeechLang) => void;
+  /** Start a voice conversation (shown when the browser supports speech input). */
+  onVoice?: () => void;
 }
 
-export function Composer({ disabled, placeholder, streaming, onSend, onStop, focusKey }: ComposerProps) {
+export function Composer({ disabled, placeholder, streaming, onSend, onStop, focusKey, lang, onLangChange, onVoice }: ComposerProps) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<ChatAttachment[]>([]);
   const [listening, setListening] = useState(false);
-  const [lang, setLang] = useState<"en-IN" | "ta-IN">("en-IN");
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
@@ -202,7 +189,7 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
                 <button
                   type="button"
                   disabled={disabled || listening}
-                  onClick={() => setLang(lang === "en-IN" ? "ta-IN" : "en-IN")}
+                  onClick={() => onLangChange(lang === "en-IN" ? "ta-IN" : "en-IN")}
                   className="h-7 rounded px-1.5 text-[11px] font-semibold text-muted hover:bg-hover hover:text-ink disabled:opacity-40"
                   title="Voice input language"
                   aria-label={`Voice input language: ${lang === "en-IN" ? "English" : "Tamil"}`}
@@ -212,6 +199,22 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
               </>
             )}
             <div className="flex-1" />
+            {Speech && onVoice && !streaming && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  recRef.current?.stop();
+                  onVoice();
+                }}
+                className="mr-1.5 flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
+                aria-label="Talk to AIOS"
+                title="Talk to AIOS: it answers out loud"
+              >
+                <AudioLines className="h-4 w-4 text-accent" strokeWidth={2} />
+                Talk
+              </button>
+            )}
             {streaming ? (
               <button
                 type="button"

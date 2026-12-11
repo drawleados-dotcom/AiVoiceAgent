@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_model: str = ""
+    # Spoken replies in AI Chat (voice mode): tried in order, so a busy or retired model falls through.
+    gemini_tts_models: str = "gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts"
+    gemini_tts_voice: str = "Kore"
     local_llm_base_url: str = ""
     local_llm_api_key: str = ""
     local_llm_model: str = ""

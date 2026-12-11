@@ -22,11 +22,20 @@ from app.schemas.chat import (
     ConversationDetail,
     ConversationOut,
     ConversationUpdate,
+    SpeechRequest,
 )
 from app.services.ai import AIMessage, AIProviderError, build_provider
+from app.services.ai.speech import SpeechUnavailable, check_rate, speech_enabled, synthesize
 from app.services.ai.registry import active_status
 
 router = APIRouter(tags=["chat"])
+
+# Added to the system prompt when the user talks by voice and hears the reply read aloud.
+VOICE_INSTRUCTION = (
+    "The user is talking to you by voice and will hear your reply read aloud. "
+    "Answer in a few short, natural spoken sentences. Do not use markdown, headings, lists, tables, "
+    "code blocks, links or emojis. Reply in the language the user speaks (English or Tamil)."
+)
 
 
 def _get_conversation(db: Session, user: User, conversation_id: int) -> Conversation:
@@ -207,6 +216,8 @@ async def chat(payload: ChatRequest, user: User = Depends(require_permission(CHA
         }
         assistant_id = assistant.id
         system_prompt = str(ai_settings.get("system_prompt") or "")
+        if payload.voice:
+            system_prompt = f"{system_prompt}\n\n{VOICE_INSTRUCTION}".strip()
 
     async def event_stream() -> AsyncIterator[str]:
         parts: list[str] = []
@@ -236,3 +247,20 @@ async def chat(payload: ChatRequest, user: User = Depends(require_permission(CHA
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/chat/voice")
+def chat_voice(_: User = Depends(require_permission(CHAT))) -> dict[str, bool]:
+    return {"ai_voice": speech_enabled()}
+
+
+@router.post("/chat/speech")
+async def chat_speech(payload: SpeechRequest, user: User = Depends(require_permission(CHAT))) -> Response:
+    """Read one piece of a reply aloud with the AI voice. Returns audio/wav."""
+    try:
+        check_rate(user.id)
+        audio = await synthesize(payload.text)
+    except SpeechUnavailable as exc:
+        status = 429 if exc.code == "tts_rate_limited" else 503
+        raise AppError(status, exc.code, exc.message) from exc
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})

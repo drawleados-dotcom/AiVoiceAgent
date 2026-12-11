@@ -69,6 +69,8 @@ class ChatRequest(BaseModel):
     message: str = Field(default="", max_length=32_000)
     attachments: list[Attachment] = Field(default_factory=list)
     regenerate: bool = False
+    # Voice conversation: the reply is read aloud, so ask for short spoken sentences.
+    voice: bool = False
 
     @field_validator("attachments")
     @classmethod
@@ -83,3 +85,9 @@ class ChatStatusOut(BaseModel):
     provider: str | None
     label: str | None
     model: str | None
+
+
+class SpeechRequest(BaseModel):
+    """One clip of a spoken reply (the client splits long replies into sentences)."""
+
+    text: str = Field(min_length=1, max_length=2_000)

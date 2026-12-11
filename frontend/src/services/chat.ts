@@ -8,13 +8,34 @@ export const chatApi = {
   create: (title = "New chat") => api.post<Conversation>("/conversations", { title }).then((r) => r.data),
   rename: (id: number, title: string) => api.patch<Conversation>(`/conversations/${id}`, { title }).then((r) => r.data),
   remove: (id: number) => api.delete(`/conversations/${id}`),
+  /** Whether the server can speak replies with the AI voice. */
+  voice: () => api.get<{ ai_voice: boolean }>("/chat/voice").then((r) => r.data),
 };
+
+/** AI voice audio (WAV) for one piece of a reply. */
+export async function fetchSpeech(text: string, signal: AbortSignal): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/api/chat/speech`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() ?? "" },
+    body: JSON.stringify({ text: text.slice(0, 2000) }),
+    signal,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) notifyUnauthorized();
+    throw toApiError(res.status, data);
+  }
+  return res.blob();
+}
 
 export interface ChatStreamRequest {
   conversation_id: number | null;
   message?: string;
   attachments?: ChatAttachment[];
   regenerate?: boolean;
+  /** Voice conversation: ask for a short reply suited to being read aloud. */
+  voice?: boolean;
 }
 
 export interface ChatStreamMeta {
