@@ -39,8 +39,6 @@ const TrackerBoard = lazy(() => import("@/modules/tracker/KanbanBoard"));
 const TrackerCalendar = lazy(() => import("@/modules/tracker/CalendarView"));
 const TrackerActivity = lazy(() => import("@/modules/tracker/TrackerActivity"));
 
-const SettingsProfile = lazy(() => import("@/modules/settings/ProfileSettings"));
-const SettingsAuth = lazy(() => import("@/modules/settings/AuthSettings"));
 const SettingsAi = lazy(() => import("@/modules/settings/AiSettings"));
 const SettingsVoice = lazy(() => import("@/modules/voice/VoiceSettingsPage"));
 const SettingsWhatsApp = lazy(() =>
@@ -49,6 +47,13 @@ const SettingsWhatsApp = lazy(() =>
 const SettingsOs = lazy(() => import("@/modules/os/OsSettingsPage"));
 const SettingsNotifications = lazy(() => import("@/modules/settings/NotificationSettings"));
 const SettingsApplication = lazy(() => import("@/modules/settings/ApplicationSettings"));
+
+const AccountProfile = lazy(() => import("@/modules/account/ProfilePage"));
+const AccountUserId = lazy(() => import("@/modules/account/UserIdPage"));
+const AccountPassword = lazy(() => import("@/modules/account/PasswordPage"));
+const AccountSignIn = lazy(() => import("@/modules/account/SignInMethodsPage"));
+const AccountSessions = lazy(() => import("@/modules/account/SessionsPage"));
+const AccountActivity = lazy(() => import("@/modules/account/SecurityActivityPage"));
 
 const VOICE_TABS = [
   { to: "/voice/overview", label: "Overview" },
@@ -85,14 +90,21 @@ const TRACKER_TABS = [
 ];
 
 const SETTINGS_TABS = [
-  { to: "/settings/profile", label: "Profile" },
-  { to: "/settings/authentication", label: "Authentication" },
   { to: "/settings/ai", label: "AI Models" },
   { to: "/settings/voice", label: "Voice" },
   { to: "/settings/whatsapp", label: "WhatsApp" },
   { to: "/settings/os", label: "OS Connections" },
   { to: "/settings/notifications", label: "Notifications" },
   { to: "/settings/application", label: "Application Settings" },
+];
+
+const ACCOUNT_TABS = [
+  { to: "/account/profile", label: "Profile" },
+  { to: "/account/user-id", label: "User ID" },
+  { to: "/account/password", label: "Password" },
+  { to: "/account/sign-in", label: "Sign-in Methods" },
+  { to: "/account/sessions", label: "Sessions" },
+  { to: "/account/activity", label: "Security Activity" },
 ];
 
 export default function App() {
@@ -152,15 +164,26 @@ export default function App() {
             </Route>
 
             <Route path="settings" element={<ModuleLayout tabs={SETTINGS_TABS} />}>
-              <Route index element={<Navigate to="profile" replace />} />
-              <Route path="profile" element={<SettingsProfile />} />
-              <Route path="authentication" element={<SettingsAuth />} />
+              <Route index element={<Navigate to="ai" replace />} />
+              {/* Moved to Account; keep old links working. */}
+              <Route path="profile" element={<Navigate to="/account/profile" replace />} />
+              <Route path="authentication" element={<Navigate to="/account/password" replace />} />
               <Route path="ai" element={<SettingsAi />} />
               <Route path="voice" element={<SettingsVoice />} />
               <Route path="whatsapp" element={<SettingsWhatsApp />} />
               <Route path="os" element={<SettingsOs />} />
               <Route path="notifications" element={<SettingsNotifications />} />
               <Route path="application" element={<SettingsApplication />} />
+            </Route>
+
+            <Route path="account" element={<ModuleLayout tabs={ACCOUNT_TABS} />}>
+              <Route index element={<Navigate to="profile" replace />} />
+              <Route path="profile" element={<AccountProfile />} />
+              <Route path="user-id" element={<AccountUserId />} />
+              <Route path="password" element={<AccountPassword />} />
+              <Route path="sign-in" element={<AccountSignIn />} />
+              <Route path="sessions" element={<AccountSessions />} />
+              <Route path="activity" element={<AccountActivity />} />
             </Route>
 
             <Route path="*" element={<NotFoundPage />} />

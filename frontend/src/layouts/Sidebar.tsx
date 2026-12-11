@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { NAV_ITEMS } from "@/layouts/navigation";
+import { visibleNavItems } from "@/layouts/navigation";
+import { useAuthStore } from "@/stores/authStore";
 import { useUiStore } from "@/stores/uiStore";
 import { cn } from "@/utils/cn";
 
@@ -16,9 +17,10 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
 }
 
 function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const user = useAuthStore((s) => s.user);
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {NAV_ITEMS.map((item) => (
+      {visibleNavItems(user).map((item) => (
         <NavLink
           key={item.to}
           to={item.to}

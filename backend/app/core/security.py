@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 
 # scrypt parameters: N=2^15, r=8, p=1 -> ~32 MiB per hash (fits a t3.micro).
@@ -65,6 +66,21 @@ def validate_password_strength(password: str) -> str | None:
         return "Use both upper and lower case letters."
     if not any(c.isdigit() for c in password):
         return "Include at least one number."
+    return None
+
+
+USERNAME_RE = re.compile(r"^[a-z][a-z0-9._-]{2,31}$")
+USERNAME_RULES = "3-32 characters: lowercase letters, numbers, dots, dashes or underscores, starting with a letter."
+
+
+def normalize_username(value: str) -> str:
+    return value.strip().lower()
+
+
+def validate_username(username: str) -> str | None:
+    """`username` must already be normalized. Returns a problem description, or None."""
+    if not USERNAME_RE.fullmatch(username):
+        return f"User ID must be {USERNAME_RULES}"
     return None
 
 

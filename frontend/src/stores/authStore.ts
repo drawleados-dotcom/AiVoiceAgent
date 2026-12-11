@@ -14,7 +14,7 @@ interface AuthState {
   init: () => Promise<void>;
   setAuth: (payload: AuthPayload) => void;
   setUser: (user: User) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => Promise<void>;
   expire: () => void;
@@ -50,8 +50,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setUser: (user) => set({ user }),
 
-  login: async (email, password) => {
-    get().setAuth(await authApi.login(email, password));
+  login: async (identifier, password) => {
+    get().setAuth(await authApi.login(identifier, password));
   },
 
   loginWithGoogle: async (credential) => {

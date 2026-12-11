@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -11,9 +11,9 @@ import { errorMessage } from "@/services/api";
 import { authApi } from "@/services/auth";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
-import { formatDateTime } from "@/utils/format";
+import { formatDate, formatDateTime } from "@/utils/format";
 
-export default function ProfileSettings() {
+export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, setUser, logout } = useAuthStore();
   const [name, setName] = useState(user?.name ?? "");
@@ -50,7 +50,10 @@ export default function ProfileSettings() {
             <Avatar name={user.name} src={user.avatar_url} size={48} />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold">{user.name}</div>
-              <div className="truncate text-sm text-muted">{user.email}</div>
+              <div className="truncate text-sm text-muted">
+                {user.email}
+                {user.username && <> · {user.username}</>}
+              </div>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -61,6 +64,15 @@ export default function ProfileSettings() {
           </div>
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
+              <dt className="text-[13px] font-medium text-ink">User ID</dt>
+              <dd className="mt-1.5 flex items-center gap-2">
+                {user.username ? <span className="font-mono text-ink">{user.username}</span> : <span className="text-muted">Not set</span>}
+                <Link to="/account/user-id" className="text-[13px] font-medium text-accent hover:text-accent-hover">
+                  {user.username ? "Change" : "Set up"}
+                </Link>
+              </dd>
+            </div>
+            <div>
               <dt className="text-[13px] font-medium text-ink">Role</dt>
               <dd className="mt-1.5">
                 <Badge tone="accent">{user.role.label}</Badge>
@@ -69,6 +81,10 @@ export default function ProfileSettings() {
             <div>
               <dt className="text-[13px] font-medium text-ink">Last sign-in</dt>
               <dd className="mt-1.5 text-muted">{formatDateTime(user.last_login_at)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] font-medium text-ink">Member since</dt>
+              <dd className="mt-1.5 text-muted">{formatDate(user.created_at)}</dd>
             </div>
           </dl>
           <div className="flex justify-end">

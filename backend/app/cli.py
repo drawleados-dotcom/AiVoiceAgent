@@ -14,6 +14,7 @@ from app.auth.bootstrap import bootstrap, ensure_roles
 from app.auth.permissions import SUPER_ADMIN_ROLE
 from app.core.config import settings
 from app.core.security import hash_password, validate_password_strength
+from app.database.base import utcnow
 from app.database.session import SessionLocal
 from app.models.user import User
 
@@ -38,6 +39,7 @@ def set_password(email: str, temporary: bool) -> int:
             print(problem, file=sys.stderr)
             return 1
         user.password_hash = hash_password(pw)
+        user.password_changed_at = utcnow()
         user.must_change_password = temporary
         db.commit()
     print(f"Password set for {email}" + (" (must be changed at next sign-in)." if temporary else "."))

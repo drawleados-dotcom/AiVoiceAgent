@@ -11,6 +11,7 @@ import { useAuthStore } from "@/stores/authStore";
 import type { AuthProviders } from "@/types/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USER_ID_RE = /^[a-z][a-z0-9._-]{2,31}$/i;
 
 const REDIRECT_ERRORS: Record<string, string> = {
   google_csrf: "Google sign-in could not be verified. Try again.",
@@ -40,10 +41,10 @@ export default function LoginPage() {
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/";
 
   const [providers, setProviders] = useState<AuthProviders | null>(null);
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(REDIRECT_ERRORS[params.get("error") ?? ""] ?? null);
   const [busy, setBusy] = useState(false);
 
@@ -57,8 +58,9 @@ export default function LoginPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    if (!email.trim()) next.email = "Enter your email.";
-    else if (!EMAIL_RE.test(email.trim())) next.email = "Enter a valid email address.";
+    const id = identifier.trim();
+    if (!id) next.identifier = "Enter your email or User ID.";
+    else if (id.includes("@") ? !EMAIL_RE.test(id) : !USER_ID_RE.test(id)) next.identifier = "Enter a valid email address or User ID.";
     if (!password) next.password = "Enter your password.";
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -66,7 +68,7 @@ export default function LoginPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await login(email.trim(), password);
+      await login(id, password);
       navigate(from, { replace: true });
     } catch (err) {
       setFormError(errorMessage(err));
@@ -89,7 +91,7 @@ export default function LoginPage() {
   return (
     <AuthCard>
       <h1 className="text-lg font-semibold text-ink">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Use your administrator account.</p>
+      <p className="mt-1 text-sm text-muted">Use your AIOS account.</p>
 
       {sessionExpired && !formError && (
         <Notice tone="warning" className="mt-4">
@@ -103,16 +105,18 @@ export default function LoginPage() {
       )}
 
       <form className="mt-5 flex flex-col gap-4" onSubmit={submit} noValidate>
-        <Field label="Email" error={errors.email}>
+        <Field label="Email or User ID" error={errors.identifier}>
           {(id) => (
             <Input
               id={id}
-              type="email"
+              type="text"
               autoComplete="username"
-              inputMode="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={!!errors.email}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              aria-invalid={!!errors.identifier}
               autoFocus
             />
           )}

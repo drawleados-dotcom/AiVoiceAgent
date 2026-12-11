@@ -9,9 +9,18 @@ OS_APPROVE = "os.approve"
 TRACKER_MANAGE = "tracker.manage"
 SETTINGS_MANAGE = "settings.manage"
 USERS_VIEW = "users.view"
+USERS_MANAGE = "users.manage"
 
 SUPER_ADMIN_ROLE = "super_admin"
+ADMIN_ROLE = "admin"
+MEMBER_ROLE = "member"
 
+# Missing roles are created at startup; existing roles are never modified.
 DEFAULT_ROLES: dict[str, dict] = {
     SUPER_ADMIN_ROLE: {"label": "Super Admin", "permissions": ["*"]},
+    ADMIN_ROLE: {
+        "label": "Admin",
+        "permissions": ["chat.*", "voice.*", "whatsapp.*", "os.*", "tracker.*", "settings.*", USERS_VIEW],
+    },
+    MEMBER_ROLE: {"label": "Member", "permissions": [CHAT, TRACKER_MANAGE, USERS_VIEW]},
 }

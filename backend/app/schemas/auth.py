@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from app.models.user import User
 from app.schemas.common import ORMModel
@@ -22,14 +22,17 @@ class RoleOut(ORMModel):
 class UserOut(BaseModel):
     id: int
     email: str
+    username: str | None
     name: str
     role: RoleOut
     must_change_password: bool
     has_password: bool
+    password_changed_at: datetime | None
     google_linked: bool
     google_email: str | None
     avatar_url: str | None
     last_login_at: datetime | None
+    created_at: datetime
     notification_prefs: dict[str, bool]
 
     @classmethod
@@ -38,14 +41,17 @@ class UserOut(BaseModel):
         return cls(
             id=user.id,
             email=user.email,
+            username=user.username,
             name=user.name,
             role=RoleOut.model_validate(user.role),
             must_change_password=user.must_change_password,
             has_password=bool(user.password_hash),
+            password_changed_at=user.password_changed_at,
             google_linked=bool(user.google_sub),
             google_email=user.google_email,
             avatar_url=user.avatar_url,
             last_login_at=user.last_login_at,
+            created_at=user.created_at,
             notification_prefs=prefs,
         )
 
@@ -63,7 +69,8 @@ class AuthResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # Email address or User ID. "email" is still accepted for older clients.
+    identifier: str = Field(min_length=1, max_length=255, validation_alias=AliasChoices("identifier", "email"))
     password: str = Field(min_length=1, max_length=256)
 
 
@@ -78,6 +85,12 @@ class ChangePasswordRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+
+
+class UsernameUpdate(BaseModel):
+    # None (or an empty string) removes the User ID.
+    username: str | None = Field(default=None, max_length=64)
+    current_password: str | None = Field(default=None, max_length=256)
 
 
 class NotificationPrefsUpdate(BaseModel):
@@ -96,6 +109,29 @@ class SessionOut(BaseModel):
     last_seen_at: datetime
     expires_at: datetime
     current: bool
+
+
+class SignInOut(BaseModel):
+    id: int
+    auth_method: str
+    ip_address: str | None
+    user_agent: str | None
+    created_at: datetime
+    last_seen_at: datetime
+    status: str  # active | signed_out | expired
+    current: bool
+
+
+class AccountEventOut(BaseModel):
+    id: int
+    action: str
+    summary: str
+    created_at: datetime
+
+
+class SecurityActivityOut(BaseModel):
+    sign_ins: list[SignInOut]
+    events: list[AccountEventOut]
 
 
 class GoogleProviderOut(BaseModel):

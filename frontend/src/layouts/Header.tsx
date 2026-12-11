@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, LogOut, Menu as MenuIcon, Settings } from "lucide-react";
+import { Bell, CheckCheck, CircleUserRound, LogOut, Menu as MenuIcon, Settings } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { useClickOutside } from "@/hooks/useClickOutside";
 import { useInterval } from "@/hooks/useInterval";
@@ -131,6 +131,7 @@ function ProfileMenu() {
           <div className="border-b border-line px-4 py-3">
             <div className="truncate text-sm font-semibold text-ink">{user.name}</div>
             <div className="truncate text-xs text-muted">{user.email}</div>
+            {user.username && <div className="truncate text-xs text-muted">User ID: {user.username}</div>}
             <div className="mt-1 text-xs text-muted">{user.role.label}</div>
           </div>
           <div className="py-1">
@@ -138,7 +139,17 @@ function ProfileMenu() {
               type="button"
               onClick={() => {
                 setOpen(false);
-                navigate("/settings/profile");
+                navigate("/account");
+              }}
+              className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-ink hover:bg-hover"
+            >
+              <CircleUserRound className="h-4 w-4 text-muted" /> Account
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate("/settings");
               }}
               className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-ink hover:bg-hover"
             >

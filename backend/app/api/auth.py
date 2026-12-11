@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import rate_limit
-from app.auth.deps import check_csrf, get_session, get_user_allow_password_change, load_session
+from app.auth.deps import check_csrf, get_current_user, get_session, get_user_allow_password_change, load_session
 from app.auth.google import GoogleIdentity, google_enabled, verify_google_credential
 from app.auth.sessions import (
     auth_response,
@@ -18,11 +18,13 @@ from app.auth.sessions import (
 )
 from app.core.config import settings
 from app.core.errors import AppError, not_found
-from app.core.security import hash_password, validate_password_strength, verify_password
+from app.core.security import hash_password, normalize_username, validate_password_strength, verify_password
 from app.database.base import utcnow
 from app.database.session import get_db
+from app.models.system import ActivityLog
 from app.models.user import User, UserSession
 from app.schemas.auth import (
+    AccountEventOut,
     AuthProvidersOut,
     AuthResponse,
     ChangePasswordRequest,
@@ -31,14 +33,18 @@ from app.schemas.auth import (
     LoginRequest,
     NotificationPrefsUpdate,
     ProfileUpdate,
+    SecurityActivityOut,
     SessionOut,
+    SignInOut,
     UserOut,
+    UsernameUpdate,
 )
 from app.schemas.common import OkResponse
+from app.services.accounts import clean_username, log_account_event, revoke_sessions
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-_INVALID_LOGIN = "Incorrect email or password."
+_INVALID_LOGIN = "Incorrect email, User ID or password."
 
 
 @router.get("/providers", response_model=AuthProvidersOut)
@@ -58,11 +64,15 @@ def providers() -> AuthProvidersOut:
 
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)) -> AuthResponse:
-    email = payload.email.strip().lower()
-    key = f"{client_ip(request)}|{email}"
+    identifier = payload.identifier.strip().lower()
+    key = f"{client_ip(request)}|{identifier}"
     rate_limit.check(key)
 
-    user = db.scalar(select(User).where(User.email == email))
+    # User IDs cannot contain "@", so the two lookups never overlap.
+    if "@" in identifier:
+        user = db.scalar(select(User).where(User.email == identifier))
+    else:
+        user = db.scalar(select(User).where(User.username == normalize_username(identifier)))
     if user is None or not user.is_active or not verify_password(payload.password, user.password_hash if user else None):
         rate_limit.record_failure(key)
         raise AppError(401, "invalid_credentials", _INVALID_LOGIN)
@@ -159,18 +169,43 @@ def change_password(
     if payload.current_password and payload.new_password == payload.current_password:
         raise AppError(400, "password_reused", "Choose a password different from the current one.")
 
+    had_password = bool(user.password_hash)
     user.password_hash = hash_password(payload.new_password)
+    user.password_changed_at = utcnow()
     user.must_change_password = False
     # Revoke every other session after a password change.
-    now = utcnow()
-    for other in db.scalars(
-        select(UserSession).where(
-            UserSession.user_id == user.id, UserSession.id != sess.id, UserSession.revoked_at.is_(None)
-        )
-    ):
-        other.revoked_at = now
+    revoke_sessions(db, user.id, keep_session_id=sess.id)
+    log_account_event(
+        db,
+        actor_id=user.id,
+        target_id=user.id,
+        action="password_changed" if had_password else "password_set",
+        summary="Password changed; other sessions were signed out." if had_password else "Password set.",
+    )
     db.commit()
     return auth_response(sess)
+
+
+@router.put("/username", response_model=UserOut)
+def update_username(
+    payload: UsernameUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> UserOut:
+    if user.password_hash and not verify_password(payload.current_password or "", user.password_hash):
+        raise AppError(400, "invalid_current_password", "Current password is incorrect.")
+    username = clean_username(db, payload.username, exclude_user_id=user.id)
+    if username == user.username:
+        return UserOut.from_user(user)
+    previous = user.username
+    user.username = username
+    if username is None:
+        summary = f"User ID {previous} removed."
+    elif previous is None:
+        summary = f"User ID set to {username}."
+    else:
+        summary = f"User ID changed from {previous} to {username}."
+    log_account_event(db, actor_id=user.id, target_id=user.id, action="username_changed", summary=summary)
+    db.commit()
+    return UserOut.from_user(user)
 
 
 @router.put("/profile", response_model=UserOut)
@@ -232,6 +267,61 @@ def revoke_session(session_id: int, sess: UserSession = Depends(get_session), db
     return OkResponse()
 
 
+@router.post("/sessions/revoke-others", response_model=OkResponse)
+def revoke_other_sessions(sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> OkResponse:
+    count = revoke_sessions(db, sess.user_id, keep_session_id=sess.id)
+    if count:
+        log_account_event(
+            db,
+            actor_id=sess.user_id,
+            target_id=sess.user_id,
+            action="sessions_revoked",
+            summary=f"Signed out {count} other session{'s' if count != 1 else ''}.",
+        )
+    db.commit()
+    return OkResponse()
+
+
+@router.get("/security-activity", response_model=SecurityActivityOut)
+def security_activity(sess: UserSession = Depends(get_session), db: Session = Depends(get_db)) -> SecurityActivityOut:
+    now = utcnow()
+    sessions = db.scalars(
+        select(UserSession).where(UserSession.user_id == sess.user_id).order_by(UserSession.created_at.desc()).limit(25)
+    )
+    sign_ins = []
+    for s in sessions:
+        if s.revoked_at is not None:
+            status = "signed_out"
+        elif s.expires_at <= now or s.absolute_expires_at <= now:
+            status = "expired"
+        else:
+            status = "active"
+        sign_ins.append(
+            SignInOut(
+                id=s.id,
+                auth_method=s.auth_method,
+                ip_address=s.ip_address,
+                user_agent=s.user_agent,
+                created_at=s.created_at,
+                last_seen_at=s.last_seen_at,
+                status=status,
+                current=s.id == sess.id,
+            )
+        )
+    logs = db.scalars(
+        select(ActivityLog)
+        .where(
+            ActivityLog.module == "account",
+            ActivityLog.entity_type == "user",
+            ActivityLog.entity_id == sess.user_id,
+        )
+        .order_by(ActivityLog.id.desc())
+        .limit(30)
+    )
+    events = [AccountEventOut(id=e.id, action=e.action, summary=e.summary, created_at=e.created_at) for e in logs]
+    return SecurityActivityOut(sign_ins=sign_ins, events=events)
+
+
 @router.post("/google/link", response_model=UserOut)
 def link_google(
     payload: GoogleCredentialRequest, sess: UserSession = Depends(get_session), db: Session = Depends(get_db)
@@ -247,6 +337,7 @@ def link_google(
     user.google_email = identity.email
     if identity.picture:
         user.avatar_url = identity.picture
+    log_account_event(db, actor_id=user.id, target_id=user.id, action="google_linked", summary=f"Google account {identity.email} linked.")
     db.commit()
     return UserOut.from_user(user)
 
@@ -256,6 +347,9 @@ def unlink_google(sess: UserSession = Depends(get_session), db: Session = Depend
     user = sess.user
     if not user.password_hash:
         raise AppError(400, "no_password", "Set a password before unlinking Google, or you will be locked out.")
+    log_account_event(
+        db, actor_id=user.id, target_id=user.id, action="google_unlinked", summary=f"Google account {user.google_email} unlinked."
+    )
     user.google_sub = None
     user.google_email = None
     db.commit()

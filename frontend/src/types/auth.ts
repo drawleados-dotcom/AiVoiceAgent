@@ -14,14 +14,18 @@ export interface NotificationPrefs {
 export interface User {
   id: number;
   email: string;
+  /** Optional sign-in ID; the user can sign in with it or with the email. */
+  username: string | null;
   name: string;
   role: Role;
   must_change_password: boolean;
   has_password: boolean;
+  password_changed_at: string | null;
   google_linked: boolean;
   google_email: string | null;
   avatar_url: string | null;
   last_login_at: string | null;
+  created_at: string;
   notification_prefs: NotificationPrefs;
 }
 
@@ -57,3 +61,57 @@ export interface SessionInfo {
   expires_at: string;
   current: boolean;
 }
+
+export interface SignInEntry {
+  id: number;
+  auth_method: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  last_seen_at: string;
+  status: "active" | "signed_out" | "expired";
+  current: boolean;
+}
+
+export interface AccountEvent {
+  id: number;
+  action: string;
+  summary: string;
+  created_at: string;
+}
+
+export interface SecurityActivity {
+  sign_ins: SignInEntry[];
+  events: AccountEvent[];
+}
+
+/** An account as seen in User ID management (Super Admin). */
+export interface ManagedUser {
+  id: number;
+  email: string;
+  username: string | null;
+  name: string;
+  role: Role;
+  is_active: boolean;
+  has_password: boolean;
+  must_change_password: boolean;
+  google_linked: boolean;
+  last_login_at: string | null;
+  created_at: string;
+  is_bootstrap_admin: boolean;
+}
+
+export interface ManagedUserCreate {
+  email: string;
+  name: string;
+  username: string | null;
+  role: string;
+  temporary_password: string;
+}
+
+export type ManagedUserUpdate = Partial<{
+  name: string;
+  username: string | null;
+  role: string;
+  is_active: boolean;
+}>;
