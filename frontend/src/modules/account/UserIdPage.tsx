@@ -447,12 +447,11 @@ function ManageUserIdsCard() {
         ) : !users.data?.length ? (
           <EmptyState icon={Users} title="No accounts" />
         ) : (
-          <Table minWidth={760}>
+          <Table minWidth={660}>
             <thead>
               <tr>
                 <th className={th}>Person</th>
                 <th className={th}>User ID</th>
-                <th className={th}>Role</th>
                 <th className={th}>Status</th>
                 <th className={th}>Last sign-in</th>
                 <th className={`${th} w-12`} />
@@ -479,7 +478,6 @@ function ManageUserIdsCard() {
                       </div>
                     </td>
                     <td className={`${td} font-mono text-xs`}>{u.username ?? <span className="font-sans text-muted">—</span>}</td>
-                    <td className={td}>{u.role.label}</td>
                     <td className={td}>
                       <StatusBadge u={u} />
                     </td>
