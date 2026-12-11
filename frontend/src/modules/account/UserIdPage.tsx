@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AtSign, Ban, CircleCheck, Copy, KeyRound, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { EmailProviderIcon } from "@/components/auth/ProviderMarks";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -470,7 +471,10 @@ function ManageUserIdsCard() {
                             <span className="truncate">{u.name}</span>
                             {isSelf && <Badge tone="accent">You</Badge>}
                           </div>
-                          <div className="truncate text-xs text-muted">{u.email}</div>
+                          <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
+                            {u.email_verified && <EmailProviderIcon email={u.email} className="h-3 w-3" />}
+                            <span className="truncate">{u.email}</span>
+                          </div>
                         </div>
                       </div>
                     </td>

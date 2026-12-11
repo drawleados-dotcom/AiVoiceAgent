@@ -28,6 +28,9 @@ from app.schemas.auth import (
     AuthProvidersOut,
     AuthResponse,
     ChangePasswordRequest,
+    EmailCodeOut,
+    EmailCodeRequest,
+    EmailVerifyRequest,
     GoogleCredentialRequest,
     GoogleProviderOut,
     LoginRequest,
@@ -41,6 +44,7 @@ from app.schemas.auth import (
 )
 from app.schemas.common import OkResponse
 from app.services.accounts import clean_username, log_account_event, revoke_sessions
+from app.services.email_verification import RESEND_AFTER, check_code, email_in_use, send_code
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -265,6 +269,48 @@ def revoke_session(session_id: int, sess: UserSession = Depends(get_session), db
     target.revoked_at = utcnow()
     db.commit()
     return OkResponse()
+
+
+@router.post("/email/send-code", response_model=EmailCodeOut)
+def send_email_code(
+    payload: EmailCodeRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> EmailCodeOut:
+    target = (payload.email or user.email).strip().lower()
+    if target == user.email:
+        if user.email_verified_at is not None:
+            raise AppError(400, "already_verified", "This email is already verified.")
+    else:
+        # Changing the sign-in email: confirm it's really the account owner.
+        if user.password_hash and not verify_password(payload.current_password or "", user.password_hash):
+            raise AppError(400, "invalid_current_password", "Current password is incorrect.")
+        if email_in_use(db, target, exclude_user_id=user.id):
+            raise AppError(409, "email_taken", "Another account already uses this email.")
+    verification, delivery = send_code(db, user, target)
+    return EmailCodeOut(
+        email=target,
+        expires_at=verification.expires_at,
+        resend_after_seconds=int(RESEND_AFTER.total_seconds()),
+        delivery=delivery,
+    )
+
+
+@router.post("/email/verify", response_model=UserOut)
+def verify_email_code(
+    payload: EmailVerifyRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> UserOut:
+    verification = check_code(db, user, payload.code)
+    if verification.email != user.email:
+        if email_in_use(db, verification.email, exclude_user_id=user.id):
+            db.commit()
+            raise AppError(409, "email_taken", "Another account already uses this email.")
+        action, summary = "email_changed", f"Email changed from {user.email} to {verification.email} and verified."
+        user.email = verification.email
+    else:
+        action, summary = "email_verified", f"Email {user.email} verified."
+    user.email_verified_at = utcnow()
+    log_account_event(db, actor_id=user.id, target_id=user.id, action=action, summary=summary)
+    db.commit()
+    return UserOut.from_user(user)
 
 
 @router.post("/sessions/revoke-others", response_model=OkResponse)

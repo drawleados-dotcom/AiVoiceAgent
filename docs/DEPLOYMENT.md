@@ -64,6 +64,13 @@ PUBLIC_API_URL=https://<domain>
 FRONTEND_URL=https://<domain>
 COOKIE_SECURE=true
 ADMIN_BOOTSTRAP_PASSWORD=
+# Required for email verification codes
+SMTP_HOST=<smtp server>
+SMTP_PORT=587
+SMTP_USERNAME=<user>
+SMTP_PASSWORD=<password>
+SMTP_FROM=AIOS <no-reply@<domain>>
+SMTP_SECURITY=starttls
 ```
 
 ## External console settings

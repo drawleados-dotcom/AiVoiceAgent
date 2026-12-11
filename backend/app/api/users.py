@@ -173,7 +173,7 @@ def delete_managed_user(user_id: int, admin: User = Manage, db: Session = Depend
         raise AppError(400, "self_delete", "You can't delete your own account.")
     if user.email == settings.admin_email.strip().lower():
         raise AppError(
-            400, "bootstrap_admin", "This account comes from ADMIN_EMAIL and is re-created at startup. Disable it instead."
+            400, "bootstrap_admin", "This account is set as ADMIN_EMAIL in backend/.env. Disable it instead, or change ADMIN_EMAIL first."
         )
     _ensure_other_super_admin(db, user)
     summary = f"{admin.name} deleted the account for {_label(user)}."

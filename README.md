@@ -33,7 +33,7 @@ Edit `backend/.env`:
 
 - `SECRET_KEY`: generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 - `DATABASE_URL`: `sqlite:///./aios_dev.db` for a quick start, or a PostgreSQL URL
-- `ADMIN_EMAIL`: the Super Admin account
+- `ADMIN_EMAIL`: the first Super Admin account (created at startup while no active Super Admin exists)
 
 Create the schema, set the admin password, and start the API:
 
@@ -72,6 +72,7 @@ Every integration is configured in `backend/.env` only. Until it is configured, 
 | Module | Variables |
 | --- | --- |
 | Google Sign-In | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional `GOOGLE_REDIRECT_URI`) |
+| Email verification codes | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY`. In development without SMTP, codes are printed in the backend log |
 | AI Chat | `OPENAI_API_KEY` / `GEMINI_API_KEY` / `LOCAL_LLM_BASE_URL`, then pick the provider and model in Settings → AI Models |
 | WhatsApp | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` |
 | Voice | `STT_*`, `TTS_*`, `TELEPHONY_*` plus a provider adapter (see `backend/app/integrations/voice.py`) |

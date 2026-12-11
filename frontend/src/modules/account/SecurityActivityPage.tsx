@@ -1,4 +1,4 @@
-import { AtSign, History, KeyRound, LogIn, LogOut, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { AtSign, History, KeyRound, LogIn, LogOut, MailCheck, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
@@ -14,6 +14,8 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   password_set: KeyRound,
   password_reset: KeyRound,
   username_changed: AtSign,
+  email_verified: MailCheck,
+  email_changed: MailCheck,
   google_linked: LogIn,
   google_unlinked: LogIn,
   sessions_revoked: LogOut,
@@ -40,7 +42,7 @@ export default function SecurityActivityPage() {
       <Card>
         <CardHeader title="Account changes" />
         {!data.events.length ? (
-          <EmptyState icon={History} title="No changes yet" description="Password, User ID and sign-in method changes will appear here." className="py-8" />
+          <EmptyState icon={History} title="No changes yet" description="Password, email, User ID and sign-in method changes will appear here." className="py-8" />
         ) : (
           <ul className="divide-y divide-line">
             {data.events.map((e) => {

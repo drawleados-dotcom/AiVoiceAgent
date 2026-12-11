@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, CircleUserRound, LogOut, Menu as MenuIcon, Settings } from "lucide-react";
+import { Bell, CheckCheck, Menu as MenuIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { useClickOutside } from "@/hooks/useClickOutside";
 import { useInterval } from "@/hooks/useInterval";
@@ -106,70 +106,25 @@ function NotificationMenu() {
   );
 }
 
-function ProfileMenu() {
+/** Shows who is signed in; account changes happen in the Account tab. */
+function AccountChip() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useClickOutside(ref, close, open);
+  const user = useAuthStore((s) => s.user);
   if (!user) return null;
-
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="Account menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex h-10 items-center rounded-md px-1.5 hover:bg-hover"
-      >
-        <Avatar name={user.name} src={user.avatar_url} size={30} />
-      </button>
-      {open && (
-        <div className={cn(panel, "sm:w-64")}>
-          <div className="border-b border-line px-4 py-3">
-            <div className="truncate text-sm font-semibold text-ink">{user.name}</div>
-            <div className="truncate text-xs text-muted">{user.email}</div>
-            {user.username && <div className="truncate text-xs text-muted">User ID: {user.username}</div>}
-            <div className="mt-1 text-xs text-muted">{user.role.label}</div>
-          </div>
-          <div className="py-1">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                navigate("/account");
-              }}
-              className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-ink hover:bg-hover"
-            >
-              <CircleUserRound className="h-4 w-4 text-muted" /> Account
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                navigate("/settings");
-              }}
-              className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-ink hover:bg-hover"
-            >
-              <Settings className="h-4 w-4 text-muted" /> Settings
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                setOpen(false);
-                await logout();
-                navigate("/login", { replace: true });
-              }}
-              className="flex h-10 w-full items-center gap-2.5 px-4 text-sm text-danger hover:bg-danger-soft"
-            >
-              <LogOut className="h-4 w-4" /> Sign out
-            </button>
-          </div>
-        </div>
+    <button
+      type="button"
+      onClick={() => navigate("/account")}
+      title="Account"
+      aria-label={`Account: ${user.name}`}
+      className={cn(
+        "ml-1 flex h-9 min-w-0 max-w-[11rem] items-center gap-2 rounded-full bg-accent-soft text-accent-hover transition-colors hover:bg-indigo-100 sm:max-w-[16rem]",
+        user.avatar_url ? "pl-1 pr-3.5" : "px-3.5",
       )}
-    </div>
+    >
+      {user.avatar_url && <Avatar name={user.name} src={user.avatar_url} size={28} />}
+      <span className="truncate text-sm font-semibold">{user.name}</span>
+    </button>
   );
 }
 
@@ -190,7 +145,7 @@ export function Header({ showMenuButton }: { showMenuButton: boolean }) {
       )}
       <h1 className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold text-ink", !showMenuButton && "pl-1")}>{pageTitle(pathname)}</h1>
       <NotificationMenu />
-      <ProfileMenu />
+      <AccountChip />
     </header>
   );
 }

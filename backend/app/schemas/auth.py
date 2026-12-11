@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, BaseModel, EmailStr, Field
 
 from app.models.user import User
 from app.schemas.common import ORMModel
@@ -22,6 +23,7 @@ class RoleOut(ORMModel):
 class UserOut(BaseModel):
     id: int
     email: str
+    email_verified_at: datetime | None
     username: str | None
     name: str
     role: RoleOut
@@ -41,6 +43,7 @@ class UserOut(BaseModel):
         return cls(
             id=user.id,
             email=user.email,
+            email_verified_at=user.email_verified_at,
             username=user.username,
             name=user.name,
             role=RoleOut.model_validate(user.role),
@@ -109,6 +112,24 @@ class SessionOut(BaseModel):
     last_seen_at: datetime
     expires_at: datetime
     current: bool
+
+
+class EmailCodeRequest(BaseModel):
+    # Omit (or send the current email) to verify the current address; send another address to change to it.
+    email: EmailStr | None = None
+    current_password: str | None = Field(default=None, max_length=256)
+
+
+class EmailCodeOut(BaseModel):
+    email: str
+    expires_at: datetime
+    resend_after_seconds: int
+    # "log": development without SMTP; the code is printed in the backend log.
+    delivery: Literal["email", "log"]
+
+
+class EmailVerifyRequest(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 class SignInOut(BaseModel):

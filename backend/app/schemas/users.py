@@ -12,6 +12,7 @@ from app.schemas.auth import RoleOut
 class ManagedUserOut(BaseModel):
     id: int
     email: str
+    email_verified: bool
     username: str | None
     name: str
     role: RoleOut
@@ -29,6 +30,7 @@ class ManagedUserOut(BaseModel):
         return cls(
             id=user.id,
             email=user.email,
+            email_verified=user.email_verified_at is not None,
             username=user.username,
             name=user.name,
             role=RoleOut.model_validate(user.role),

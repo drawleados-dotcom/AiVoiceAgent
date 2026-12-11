@@ -1,5 +1,14 @@
 import { api } from "@/services/api";
-import type { AuthPayload, AuthProviders, NotificationPrefs, SecurityActivity, SessionInfo, User, UserBrief } from "@/types/auth";
+import type {
+  AuthPayload,
+  AuthProviders,
+  EmailCodeInfo,
+  NotificationPrefs,
+  SecurityActivity,
+  SessionInfo,
+  User,
+  UserBrief,
+} from "@/types/auth";
 
 export const authApi = {
   providers: () => api.get<AuthProviders>("/auth/providers").then((r) => r.data),
@@ -16,6 +25,10 @@ export const authApi = {
   updateProfile: (name: string) => api.put<User>("/auth/profile", { name }).then((r) => r.data),
   updateUsername: (username: string | null, current_password: string | null) =>
     api.put<User>("/auth/username", { username, current_password }).then((r) => r.data),
+  /** No `email`: verify the current address. Another address: change to it once verified. */
+  sendEmailCode: (email: string | null, current_password: string | null) =>
+    api.post<EmailCodeInfo>("/auth/email/send-code", { email, current_password }).then((r) => r.data),
+  verifyEmailCode: (code: string) => api.post<User>("/auth/email/verify", { code }).then((r) => r.data),
   updateNotificationPrefs: (prefs: NotificationPrefs) =>
     api.put<User>("/auth/notification-preferences", prefs).then((r) => r.data),
   sessions: () => api.get<SessionInfo[]>("/auth/sessions").then((r) => r.data),

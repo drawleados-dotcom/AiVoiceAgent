@@ -14,6 +14,8 @@ export interface NotificationPrefs {
 export interface User {
   id: number;
   email: string;
+  /** Set once the user confirms the email with a one-time code. */
+  email_verified_at: string | null;
   /** Optional sign-in ID; the user can sign in with it or with the email. */
   username: string | null;
   name: string;
@@ -62,6 +64,14 @@ export interface SessionInfo {
   current: boolean;
 }
 
+export interface EmailCodeInfo {
+  email: string;
+  expires_at: string;
+  resend_after_seconds: number;
+  /** "log": development server without SMTP; the code is printed in the backend log. */
+  delivery: "email" | "log";
+}
+
 export interface SignInEntry {
   id: number;
   auth_method: string;
@@ -89,6 +99,7 @@ export interface SecurityActivity {
 export interface ManagedUser {
   id: number;
   email: string;
+  email_verified: boolean;
   username: string | null;
   name: string;
   role: Role;

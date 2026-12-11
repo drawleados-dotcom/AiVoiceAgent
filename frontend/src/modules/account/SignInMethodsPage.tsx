@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AtSign, LogIn, Mail } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { EmailProviderIcon, GoogleMark } from "@/components/auth/ProviderMarks";
 import { Badge, ConfiguredBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -14,14 +15,16 @@ import { authApi } from "@/services/auth";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 
+const iconClass = "h-4 w-4 shrink-0 text-muted";
+
 function MethodRow({
-  icon: Icon,
+  icon,
   title,
   detail,
   status,
   action,
 }: {
-  icon: typeof Mail;
+  icon: ReactNode;
   title: string;
   detail: ReactNode;
   status: ReactNode;
@@ -29,7 +32,7 @@ function MethodRow({
 }) {
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <Icon className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.8} />
+      <span className="flex w-4 shrink-0 justify-center">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-ink">{title}</div>
         <div className="mt-0.5 truncate text-xs text-muted">{detail}</div>
@@ -51,14 +54,37 @@ function MethodsCard() {
       <CardHeader title="How you sign in" />
       <ul className="divide-y divide-line">
         <MethodRow
-          icon={Mail}
+          icon={
+            user.email_verified_at ? (
+              <EmailProviderIcon email={user.email} googleEmail={user.google_email} />
+            ) : (
+              <Mail className={iconClass} strokeWidth={1.8} />
+            )
+          }
           title="Email and password"
-          detail={user.email}
+          detail={
+            <>
+              {user.email}
+              {user.email_verified_at ? " · verified" : " · not verified"}
+            </>
+          }
           status={<ConfiguredBadge ok={pw} okLabel="On" noLabel="Needs password" />}
-          action={!pw && <Link to="/account/password" className={linkClass}>Set password</Link>}
+          action={
+            !pw ? (
+              <Link to="/account/password" className={linkClass}>
+                Set password
+              </Link>
+            ) : (
+              !user.email_verified_at && (
+                <Link to="/account/profile" className={linkClass}>
+                  Verify
+                </Link>
+              )
+            )
+          }
         />
         <MethodRow
-          icon={AtSign}
+          icon={<AtSign className={iconClass} strokeWidth={1.8} />}
           title="User ID and password"
           detail={user.username ? <span className="font-mono">{user.username}</span> : "No User ID yet"}
           status={<ConfiguredBadge ok={!!user.username && pw} okLabel="On" noLabel="Off" />}
@@ -69,7 +95,7 @@ function MethodsCard() {
           }
         />
         <MethodRow
-          icon={LogIn}
+          icon={user.google_linked ? <GoogleMark className="h-4 w-4" /> : <LogIn className={iconClass} strokeWidth={1.8} />}
           title="Google"
           detail={user.google_linked ? user.google_email : "Not linked"}
           status={<ConfiguredBadge ok={user.google_linked} okLabel="On" noLabel="Off" />}

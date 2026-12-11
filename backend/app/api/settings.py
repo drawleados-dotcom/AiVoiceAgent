@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import get_current_user, require_permission
 from app.auth.google import google_enabled
 from app.auth.permissions import SETTINGS_MANAGE
+from app.core.config import settings
 from app.core.errors import AppError
 from app.database.session import get_db
 from app.integrations import whatsapp as wa
@@ -66,6 +67,15 @@ def integrations(_: User = Depends(get_current_user), db: Session = Depends(get_
             label="Google Sign-In",
             state="configured" if google_enabled() else "not_configured",
             detail="Client ID set" if google_enabled() else "GOOGLE_CLIENT_ID missing",
+        )
+    )
+
+    out.append(
+        IntegrationStatus(
+            id="email",
+            label="Email (SMTP)",
+            state="configured" if settings.email_enabled else "not_configured",
+            detail=f"Sending from {settings.smtp_from}" if settings.email_enabled else "SMTP_HOST and SMTP_FROM missing",
         )
     )
 

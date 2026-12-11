@@ -31,6 +31,16 @@ def ensure_admin(db: Session) -> None:
     roles = ensure_roles(db)
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
+        active_admin = db.scalar(
+            select(User.id)
+            .join(Role, User.role_id == Role.id)
+            .where(Role.name == SUPER_ADMIN_ROLE, User.is_active.is_(True))
+            .limit(1)
+        )
+        if active_admin is not None:
+            # ADMIN_EMAIL only seeds the first Super Admin. One exists (it may have changed its email).
+            log.info("No account uses ADMIN_EMAIL %s, but an active Super Admin exists; nothing provisioned.", email)
+            return
         user = User(email=email, name=settings.admin_name, role_id=roles[SUPER_ADMIN_ROLE].id, preferences={})
         db.add(user)
         log.info("Provisioned Super Admin account %s", email)
