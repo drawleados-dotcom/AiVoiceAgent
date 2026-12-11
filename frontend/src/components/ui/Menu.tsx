@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { EllipsisVertical, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { dropdownPanelClass } from "./Select";
 
 export interface MenuItem {
   label: string;
@@ -31,7 +32,7 @@ export function Menu({ items, label = "More actions", className }: MenuProps) {
   useLayoutEffect(() => {
     if (!open || !btnRef.current) return;
     const r = btnRef.current.getBoundingClientRect();
-    const height = visible.length * 40 + 8;
+    const height = visible.length * 36 + 10;
     const vh = window.innerHeight;
     const top = r.bottom + 4 + height > vh - 8 ? Math.max(8, r.top - 4 - height) : r.bottom + 4;
     const left = Math.min(Math.max(8, r.right - WIDTH), window.innerWidth - WIDTH - 8);
@@ -80,7 +81,7 @@ export function Menu({ items, label = "More actions", className }: MenuProps) {
             ref={panelRef}
             role="menu"
             style={{ top: pos.top, left: pos.left, width: WIDTH }}
-            className="fixed z-[70] overflow-hidden rounded-md border border-line bg-white py-1 shadow-lg"
+            className={cn(dropdownPanelClass, "origin-top-right")}
           >
             {visible.map((item) => (
               <button
@@ -94,7 +95,7 @@ export function Menu({ items, label = "More actions", className }: MenuProps) {
                   item.onClick();
                 }}
                 className={cn(
-                  "flex h-10 w-full items-center gap-2.5 px-3 text-left text-sm disabled:opacity-50",
+                  "flex h-9 w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm disabled:opacity-50",
                   item.danger ? "text-danger hover:bg-danger-soft" : "text-ink hover:bg-hover",
                 )}
               >

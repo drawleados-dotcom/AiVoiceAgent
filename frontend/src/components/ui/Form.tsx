@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 export const inputClass =
@@ -15,16 +15,7 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(inputClass, "min-h-[88px] resize-y py-2 leading-relaxed", className)} {...props} />;
 }
 
-export function Select({ className, children, ...props }: ComponentProps<"select">) {
-  return (
-    <div className={cn("relative", className)}>
-      <select className={cn(inputClass, "h-10 appearance-none truncate pr-9")} {...props}>
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-    </div>
-  );
-}
+export { Select, type SelectChangeEvent, type SelectProps } from "./Select";
 
 export function SearchInput({ className, ...props }: ComponentProps<"input">) {
   return (

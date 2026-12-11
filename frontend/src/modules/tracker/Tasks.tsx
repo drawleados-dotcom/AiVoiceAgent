@@ -218,18 +218,19 @@ export default function Tasks() {
                     <PriorityLabel priority={t.priority} />
                   </td>
                   <td className={td}>
-                    <select
+                    <Select
+                      size="sm"
                       value={t.status}
                       onChange={(e) => void setStatusFor(t, e.target.value as TaskStatus)}
                       aria-label={`Status of ${t.code}`}
-                      className="h-8 rounded-[4px] border border-line bg-white px-2 text-[13px] text-ink focus:border-accent focus:outline-none"
+                      className="w-32"
                     >
                       {TASK_STATUSES.map((s) => (
                         <option key={s.value} value={s.value}>
                           {s.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td className={`${td} whitespace-nowrap text-muted`}>{t.start_date ? formatDateOnly(t.start_date) : "—"}</td>
                   <td className={cn(td, "whitespace-nowrap", isOverdue(t) ? "font-medium text-danger" : "text-muted")}>
