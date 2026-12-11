@@ -80,11 +80,41 @@ SMTP_SECURITY=starttls
 
 ## Updating
 
+Pushing to `main` on GitHub deploys automatically, through `.github/workflows/deploy.yml`. The scripts target the production server's layout: code in `/opt/aivoiceagent` and the `aivoiceagent-backend` service.
+
+1. **Build and check** runs on every push and pull request. It runs `npm ci` and `npm run build` for the frontend. For the backend it installs the requirements, compiles, runs `alembic upgrade head` on a throwaway SQLite database, and imports the app.
+2. **Deploy to production** runs only for `main`, after the build passes. It sends the commit as a git bundle over SSH to the server user `aiosdeploy`, whose key can run nothing but `deploy <commit id>`. On the server, `/usr/local/sbin/aios-deploy` (source: `deploy/server/aios-deploy`) then:
+   - refuses to deploy if the commit is not a fast-forward of the deployed one, or if the server checkout has local changes;
+   - installs backend requirements (wheels only) or frontend packages, but only when their files changed;
+   - builds the frontend into `dist.new` and runs migrations, both as the app user;
+   - swaps in the new build (the previous one stays in `dist.prev`), restarts the API and checks `/api/system/health`;
+   - if any step fails, restores the previous code and build. Database migrations are not rolled back.
+
+   Every run is logged in `/var/log/aios-deploy.log`. To deploy again without a new commit, go to Actions → Build and deploy → Run workflow on `main`.
+
+Repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `DEPLOY_HOST` | Server IP address or hostname |
+| `DEPLOY_SSH_KEY` | Private half of the `aiosdeploy` deploy key (ed25519, no passphrase) |
+| `DEPLOY_KNOWN_HOSTS` | `<host> ssh-ed25519 <key>`, taken from the server's `/etc/ssh/ssh_host_ed25519_key.pub` |
+
+One-time server setup, as root (already done on the production server):
+
 ```bash
-cd /opt/aios/backend && sudo -u aios .venv/bin/pip install -r requirements.txt && sudo -u aios .venv/bin/alembic upgrade head
-sudo systemctl restart aios-backend
-# replace /opt/aios/frontend/dist with the new build
+install -m 0755 deploy/server/aios-deploy /usr/local/sbin/aios-deploy
+install -m 0755 deploy/server/aios-deploy-ssh /usr/local/bin/aios-deploy-ssh
+useradd --system --home-dir /var/lib/aiosdeploy --create-home --shell /bin/sh aiosdeploy
+usermod -p '*' aiosdeploy
+install -m 0755 -d /var/lib/aiosdeploy/.ssh      # root-owned: the deploy user cannot change its keys
+echo 'restrict,command="/usr/local/bin/aios-deploy-ssh" <public key>' > /var/lib/aiosdeploy/.ssh/authorized_keys
+echo 'aiosdeploy ALL=(root) NOPASSWD: /usr/local/sbin/aios-deploy' > /etc/sudoers.d/aiosdeploy
+chmod 0440 /etc/sudoers.d/aiosdeploy && visudo -c
+install -o aivoiceagent -g aivoiceagent -d /var/cache/aios-deploy /var/cache/aios-deploy/npm
 ```
+
+After changing a file in `deploy/server/`, install it on the server again. The server does not update its own copies.
 
 ## Version label
 

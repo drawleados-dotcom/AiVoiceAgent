@@ -1,0 +1,16 @@
+#!/bin/sh
+# SSH forced command for the "aiosdeploy" user, used by GitHub Actions.
+# Installed on the server as /usr/local/bin/aios-deploy-ssh (root:root 0755).
+#
+# The deploy key can do one thing: "deploy <commit id>", with the git bundle on stdin.
+# Anything else is refused. The commit id is checked again by aios-deploy.
+set -eu
+
+cmd=${SSH_ORIGINAL_COMMAND:-}
+case $cmd in
+  "deploy "*) exec sudo -n /usr/local/sbin/aios-deploy "${cmd#deploy }" ;;
+  *)
+    echo "This key can only run: deploy <commit id>" >&2
+    exit 2
+    ;;
+esac

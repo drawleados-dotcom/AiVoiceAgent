@@ -1,0 +1,141 @@
+#!/bin/bash
+# AIOS production deploy.
+#
+# Installed on the server as /usr/local/sbin/aios-deploy (root:root 0755). GitHub Actions
+# reaches it over SSH as the "aiosdeploy" user, whose key may only run aios-deploy-ssh,
+# which calls this script through sudo:
+#
+#   aios-deploy <40-character commit id>   < git bundle holding refs/heads/deploy-incoming
+#
+# It fast-forwards /opt/aivoiceagent to that commit, builds the frontend as the app user,
+# runs the database migrations, swaps the new build in, restarts the API and checks its
+# health. If any step fails, the previous code and frontend build are put back.
+# Every run is recorded in /var/log/aios-deploy.log.
+
+set -Eeuo pipefail
+umask 022
+
+APP_DIR=/opt/aivoiceagent
+APP_USER=aivoiceagent
+SERVICE=aivoiceagent-backend
+HEALTH_URL=http://127.0.0.1:8001/api/system/health
+SITE_HOST=aivoice.drawlead.com
+NPM_CACHE=/var/cache/aios-deploy/npm
+LOG_FILE=/var/log/aios-deploy.log
+MAX_BUNDLE_BYTES=$((200 * 1024 * 1024))
+
+log() { printf '[deploy] %s\n' "$*"; }
+fail() { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
+
+sha=${1:-}
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "expected a 40-character commit id"
+
+exec 9>/run/aios-deploy.lock
+flock -w 600 9 || fail "another deploy is still running"
+
+old=""
+stage=none   # none -> code -> built -> swapped -> restarted -> done
+work=$(mktemp -d /tmp/aios-deploy.XXXXXX)
+
+restore() {
+  [[ $stage == none || $stage == done ]] && return 0
+  log "restoring the previous version ${old:0:7}"
+  cd "$APP_DIR"
+  rm -rf frontend/dist.new
+  if [[ $stage == swapped || $stage == restarted ]] && [[ -d frontend/dist.prev ]]; then
+    rm -rf frontend/dist && mv frontend/dist.prev frontend/dist
+  fi
+  git reset -q --hard "$old" || true
+  git update-ref refs/remotes/origin/main "$old" || true
+  if [[ $stage == restarted ]]; then
+    systemctl restart "$SERVICE" || true
+  fi
+}
+
+finish() {
+  local status=$?
+  set +e # put back as much as possible, whatever fails along the way
+  if (( status != 0 )); then restore; fi
+  rm -rf "$work"
+  printf '%s %s %s -> %s\n' "$(date -Is)" "$([[ $status == 0 ]] && echo ok || echo FAILED)" "${old:-?}" "$sha" >>"$LOG_FILE" || true
+  exit "$status"
+}
+trap finish EXIT
+
+as_app() {
+  runuser -u "$APP_USER" -- env \
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$APP_DIR" \
+    npm_config_cache="$NPM_CACHE" "$@"
+}
+
+# 1. Receive the bundle (stdin) and check it.
+head -c $((MAX_BUNDLE_BYTES + 1)) >"$work/deploy.bundle"
+size=$(stat -c %s "$work/deploy.bundle")
+((size > 0)) || fail "no git bundle was received"
+((size <= MAX_BUNDLE_BYTES)) || fail "the git bundle is larger than $MAX_BUNDLE_BYTES bytes"
+
+cd "$APP_DIR"
+if [[ -n $(git status --porcelain) ]]; then
+  git status --short >&2
+  fail "the server checkout has local changes; resolve them before deploying"
+fi
+git bundle verify -q "$work/deploy.bundle" >/dev/null 2>&1 || fail "the git bundle is not valid for this repository"
+git fetch -q "$work/deploy.bundle" refs/heads/deploy-incoming
+[[ $(git rev-parse FETCH_HEAD) == "$sha" ]] || fail "the git bundle does not hold commit $sha"
+
+old=$(git rev-parse HEAD)
+git merge-base --is-ancestor "$old" "$sha" ||
+  fail "commit ${sha:0:7} does not build on the deployed ${old:0:7}; only fast-forward deploys are allowed"
+changed=$(git diff --name-only "$old" "$sha")
+log "deploying ${old:0:7} -> ${sha:0:7}: $(git log -1 --format=%s "$sha")"
+
+# 2. Update the code.
+git merge -q --ff-only "$sha"
+stage=code
+
+# 3. Dependencies, only when their lists changed. Python packages must come as wheels,
+#    so no package build script runs as root.
+if grep -qx 'backend/requirements.txt' <<<"$changed"; then
+  log "installing backend requirements"
+  backend/.venv/bin/pip install --quiet --disable-pip-version-check --only-binary=:all: -r backend/requirements.txt
+fi
+if grep -qxE 'frontend/package(-lock)?\.json' <<<"$changed"; then
+  log "installing frontend packages"
+  (cd frontend && as_app npm ci --no-audit --no-fund --loglevel=error)
+fi
+
+# 4. Build the frontend next to the live one.
+log "building the frontend"
+rm -rf frontend/dist.new
+(cd frontend && as_app npm run build --silent -- --outDir dist.new)
+[[ -f frontend/dist.new/index.html ]] || fail "the frontend build produced no index.html"
+stage=built
+
+# 5. Database migrations, as the app user (it reads backend/.env like the service does).
+log "running database migrations"
+(cd backend && as_app .venv/bin/alembic upgrade head)
+
+# 6. Switch the frontend build and restart the API.
+log "switching to the new frontend build"
+rm -rf frontend/dist.prev
+mv frontend/dist frontend/dist.prev
+mv frontend/dist.new frontend/dist
+stage=swapped
+git update-ref refs/remotes/origin/main HEAD
+
+log "restarting $SERVICE"
+systemctl restart "$SERVICE"
+stage=restarted
+
+healthy=0
+for _ in $(seq 1 30); do
+  if curl -fs -o /dev/null -H "Host: $SITE_HOST" "$HEALTH_URL"; then
+    healthy=1
+    break
+  fi
+  sleep 2
+done
+((healthy == 1)) || fail "the API did not pass its health check within 60 seconds"
+
+stage=done
+log "deployed ${sha:0:7}; the API is healthy"
