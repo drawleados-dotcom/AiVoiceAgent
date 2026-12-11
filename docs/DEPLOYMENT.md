@@ -85,3 +85,12 @@ cd /opt/aios/backend && sudo -u aios .venv/bin/pip install -r requirements.txt &
 sudo systemctl restart aios-backend
 # replace /opt/aios/frontend/dist with the new build
 ```
+
+## Version label
+
+The version in the bottom-right corner is set when the frontend is built: `<base>.<build>`.
+
+- `base` (major.minor.patch) is in `frontend/version.json`. Change it for a new release line; the build number then restarts at 0.
+- `build` counts the commits made since `frontend/version.json` last changed, so every commit raises it by one.
+
+Commit before building, and build from a full git clone (not a shallow one or a copy without `.git`), or the build number is wrong. To set the version by hand, run the build with `APP_VERSION=1.2.3.4`. The local dev server works out the version when it starts, so restart it to see a new number.
