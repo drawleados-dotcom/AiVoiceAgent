@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { GuestOnly, RequireAuth, RequirePasswordChange } from "@/components/auth/guards";
 import { PageLoader } from "@/components/ui/Feedback";
 import { Toaster } from "@/components/ui/Toaster";
+import { VersionBadge } from "@/components/ui/VersionBadge";
 import { useViewportHeight } from "@/hooks/useViewportHeight";
 import { AppLayout, ModuleLayout } from "@/layouts/AppLayout";
 import { useAuthStore } from "@/stores/authStore";
@@ -191,6 +192,7 @@ export default function App() {
         </Routes>
       </Suspense>
       <Toaster />
+      <VersionBadge />
     </BrowserRouter>
   );
 }
