@@ -67,11 +67,6 @@
   ::selection {
     background: #e0e7ff;
   }
-
-  input[type="date"]::-webkit-calendar-picker-indicator {
-    opacity: 0.55;
-    cursor: pointer;
-  }
 }
 
 @utility app-height {

@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,10 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/utils/cn";
-
-/** Shared look for every floating dropdown panel (selects and overflow menus). */
-export const dropdownPanelClass =
-  "fixed z-[70] flex flex-col overflow-hidden rounded-lg border border-line bg-white p-1 shadow-lg shadow-gray-900/10 animate-pop";
+import { dropdownPanelClass, useAnchoredPanel } from "./floating";
 
 /** Mirrors the `{ target: { value } }` shape of a native change event, so call sites stay `e.target.value`. */
 export interface SelectChangeEvent {
@@ -51,8 +47,6 @@ interface Option {
 }
 
 const SEARCH_THRESHOLD = 10;
-const GAP = 4;
-const MARGIN = 8;
 const MAX_HEIGHT = 300;
 const MIN_WIDTH = 176;
 const ROW = 36;
@@ -80,14 +74,6 @@ function collectOptions(children: ReactNode, out: Option[] = []): Option[] {
   return out;
 }
 
-interface Placement {
-  left: number;
-  width: number;
-  maxHeight: number;
-  top?: number;
-  bottom?: number;
-}
-
 /** Themed replacement for the native `<select>`: same `value`/`onChange`/`<option>` API, AIOS-styled popup. */
 export function Select({
   value,
@@ -111,7 +97,6 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
-  const [place, setPlace] = useState<Placement | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -119,7 +104,6 @@ export function Select({
   const searchRef = useRef<HTMLInputElement>(null);
   const typeahead = useRef({ text: "", at: 0 });
   const listId = useId();
-  const placed = open && place !== null;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -134,32 +118,10 @@ export function Select({
     [visible],
   );
 
-  const position = useCallback(() => {
-    const el = triggerRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.visualViewport?.height ?? window.innerHeight;
-    if (r.bottom < 0 || r.top > vh) {
-      setOpen(false);
-      return;
-    }
-    const width = Math.min(Math.max(r.width, MIN_WIDTH), vw - MARGIN * 2);
-    const left = Math.min(Math.max(MARGIN, r.left), vw - width - MARGIN);
-    const natural = Math.min(MAX_HEIGHT, options.length * ROW + 10 + (showSearch ? 48 : 0));
-    const below = vh - r.bottom - GAP - MARGIN;
-    const above = r.top - GAP - MARGIN;
-    const down = below >= natural || below >= above;
-    const maxHeight = Math.max(120, Math.min(MAX_HEIGHT, down ? below : above));
-    // `bottom` is measured from the layout viewport, which a mobile keyboard does not shrink.
-    setPlace(down ? { left, width, maxHeight, top: r.bottom + GAP } : { left, width, maxHeight, bottom: window.innerHeight - r.top + GAP });
-  }, [options.length, showSearch]);
-
   const openList = useCallback(
     (highlight?: number) => {
       if (disabled || !options.length) return;
       setQuery("");
-      setPlace(null);
       setActive(highlight ?? (selectedIndex >= 0 ? selectedIndex : options.findIndex((o) => !o.disabled)));
       setOpen(true);
     },
@@ -168,7 +130,6 @@ export function Select({
 
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    setPlace(null);
     if (refocus) triggerRef.current?.focus();
   }, []);
 
@@ -178,35 +139,17 @@ export function Select({
     close();
   };
 
-  useLayoutEffect(() => {
-    if (open) position();
-  }, [open, position]);
-
-  // Keep the panel attached to the trigger while anything scrolls or resizes; close on outside press.
-  useEffect(() => {
-    if (!open) return;
-    let frame = 0;
-    const follow = (e: Event) => {
-      if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(position);
-    };
-    const onPointer = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (!panelRef.current?.contains(t) && !triggerRef.current?.contains(t)) close(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("resize", follow);
-    window.addEventListener("scroll", follow, true);
-    window.visualViewport?.addEventListener("resize", follow);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("resize", follow);
-      window.removeEventListener("scroll", follow, true);
-      window.visualViewport?.removeEventListener("resize", follow);
-    };
-  }, [open, position, close]);
+  const dismiss = useCallback(() => close(false), [close]);
+  const place = useAnchoredPanel({
+    open,
+    anchorRef: triggerRef,
+    panelRef,
+    onDismiss: dismiss,
+    minWidth: MIN_WIDTH,
+    height: options.length * ROW + 10 + (showSearch ? 48 : 0),
+    maxHeight: MAX_HEIGHT,
+  });
+  const placed = place !== null;
 
   // Focus the filter box on devices with a mouse; touch users get the list without a keyboard popping up.
   useEffect(() => {

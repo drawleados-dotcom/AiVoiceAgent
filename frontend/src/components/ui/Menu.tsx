@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { EllipsisVertical, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { dropdownPanelClass } from "./Select";
+import { dropdownPanelClass } from "./floating";
 
 export interface MenuItem {
   label: string;

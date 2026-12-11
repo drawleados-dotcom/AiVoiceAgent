@@ -16,6 +16,7 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
 }
 
 export { Select, type SelectChangeEvent, type SelectProps } from "./Select";
+export { DatePicker, type DateChangeEvent, type DatePickerProps } from "./DatePicker";
 
 export function SearchInput({ className, ...props }: ComponentProps<"input">) {
   return (

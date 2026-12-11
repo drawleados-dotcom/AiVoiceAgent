@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/Form";
+import { Checkbox, DatePicker, Field, Input, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { errorMessage } from "@/services/api";
 import { toast } from "@/stores/toastStore";
@@ -281,10 +281,10 @@ export function TaskModal({
           )}
         </Field>
         <Field label="Start date">
-          {(id) => <Input id={id} type="date" value={form.start_date ?? ""} onChange={(e) => set("start_date", e.target.value || null)} />}
+          {(id) => <DatePicker id={id} value={form.start_date ?? ""} onChange={(e) => set("start_date", e.target.value || null)} />}
         </Field>
         <Field label="Due date" error={errors.due_date}>
-          {(id) => <Input id={id} type="date" value={form.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />}
+          {(id) => <DatePicker id={id} value={form.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} />}
         </Field>
         <div className="sm:col-span-2">
           <SubtaskList task={task} pending={pending} setPending={setPending} />
@@ -389,10 +389,10 @@ export function ProjectModal({ open, project, onClose }: { open: boolean; projec
           )}
         </Field>
         <Field label="Start date">
-          {(id) => <Input id={id} type="date" value={form.start_date ?? ""} onChange={(e) => set("start_date", e.target.value || null)} />}
+          {(id) => <DatePicker id={id} value={form.start_date ?? ""} onChange={(e) => set("start_date", e.target.value || null)} />}
         </Field>
         <Field label="End date" error={errors.end_date}>
-          {(id) => <Input id={id} type="date" value={form.end_date ?? ""} onChange={(e) => set("end_date", e.target.value || null)} />}
+          {(id) => <DatePicker id={id} value={form.end_date ?? ""} onChange={(e) => set("end_date", e.target.value || null)} />}
         </Field>
       </div>
     </Modal>
