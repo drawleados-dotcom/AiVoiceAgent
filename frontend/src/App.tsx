@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { GuestOnly, RequireAuth, RequirePasswordChange } from "@/components/auth/guards";
+import { AppThemeController } from "@/components/theme/AppThemeController";
 import { PageLoader } from "@/components/ui/Feedback";
 import { Toaster } from "@/components/ui/Toaster";
 import { VersionBadge } from "@/components/ui/VersionBadge";
@@ -49,6 +50,7 @@ const SettingsOs = lazy(() => import("@/modules/os/OsSettingsPage"));
 const SettingsEmail = lazy(() => import("@/modules/settings/EmailSettings"));
 const SettingsNotifications = lazy(() => import("@/modules/settings/NotificationSettings"));
 const SettingsApplication = lazy(() => import("@/modules/settings/ApplicationSettings"));
+const SettingsAppearance = lazy(() => import("@/modules/settings/AppearanceSettings"));
 
 const AccountProfile = lazy(() => import("@/modules/account/ProfilePage"));
 const AccountTeam = lazy(() => import("@/modules/account/TeamPage"));
@@ -99,6 +101,7 @@ const SETTINGS_TABS = [
   { to: "/settings/os", label: "OS Connections" },
   { to: "/settings/notifications", label: "Notifications" },
   { to: "/settings/application", label: "Application Settings" },
+  { to: "/settings/appearance", label: "Appearance", permission: "appearance.manage" },
 ];
 
 const ACCOUNT_TABS = [
@@ -119,6 +122,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <AppThemeController />
       <Suspense fallback={<PageLoader className="app-height" />}>
         <Routes>
           <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
@@ -178,6 +182,7 @@ export default function App() {
               <Route path="os" element={<SettingsOs />} />
               <Route path="notifications" element={<SettingsNotifications />} />
               <Route path="application" element={<SettingsApplication />} />
+              <Route path="appearance" element={<SettingsAppearance />} />
             </Route>
 
             <Route path="account" element={<ModuleLayout tabs={ACCOUNT_TABS} />}>

@@ -7,7 +7,7 @@ import { copyText } from "@/utils/clipboard";
 function CodeBlock({ language, code }: { language?: string; code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="my-3 overflow-hidden rounded-lg border border-line bg-[#f8f9fb]">
+    <div className="my-3 overflow-hidden rounded-lg border border-line bg-[var(--bg-gray-50,#f8f9fb)]">
       <div className="flex h-9 items-center justify-between border-b border-line px-3 text-xs text-muted">
         <span className="font-mono">{language || "code"}</span>
         <button

@@ -340,7 +340,7 @@ export function Select({
                       o.disabled
                         ? "cursor-not-allowed text-subtle"
                         : isSelected
-                          ? cn("cursor-pointer font-medium text-accent", isActive ? "bg-[#e0e7ff]" : "bg-accent-soft")
+                          ? cn("cursor-pointer font-medium text-accent", isActive ? "bg-indigo-100" : "bg-accent-soft")
                           : cn("cursor-pointer text-ink", isActive && "bg-hover"),
                     )}
                   >

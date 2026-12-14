@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-colors.css";
 
 @theme {
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
@@ -37,7 +38,7 @@
   *,
   ::before,
   ::after {
-    border-color: var(--color-line);
+    border-color: var(--bd-gray-200, var(--color-line));
   }
 
   html,
@@ -65,7 +66,7 @@
   }
 
   ::selection {
-    background: #e0e7ff;
+    background: var(--bg-indigo-100, #e0e7ff);
   }
 }
 
@@ -75,7 +76,7 @@
 
 @utility scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
+  scrollbar-color: var(--bd-gray-300, #d1d5db) transparent;
 }
 
 @utility no-scrollbar {
@@ -135,9 +136,9 @@
   margin: 0.2em 0;
 }
 .md blockquote {
-  border-left: 3px solid var(--color-line);
+  border-left: 3px solid var(--bd-gray-200, var(--color-line));
   padding-left: 0.9em;
-  color: var(--color-muted);
+  color: var(--tx-gray-500, var(--color-muted));
   margin: 0.8em 0;
 }
 .md hr {
@@ -150,12 +151,12 @@
 }
 .md th,
 .md td {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--bd-gray-200, var(--color-line));
   padding: 6px 10px;
   text-align: left;
 }
 .md th {
-  background: var(--color-surface);
+  background: var(--bg-gray-50, var(--color-surface));
   font-weight: 600;
 }
 

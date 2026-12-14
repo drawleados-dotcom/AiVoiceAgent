@@ -10,6 +10,8 @@ TRACKER_MANAGE = "tracker.manage"
 SETTINGS_MANAGE = "settings.manage"
 USERS_VIEW = "users.view"
 USERS_MANAGE = "users.manage"
+# The app theme (Settings -> Appearance). No default role lists it, so only "*" (the super admin) has it.
+APPEARANCE_MANAGE = "appearance.manage"
 
 SUPER_ADMIN_ROLE = "super_admin"
 ADMIN_ROLE = "admin"

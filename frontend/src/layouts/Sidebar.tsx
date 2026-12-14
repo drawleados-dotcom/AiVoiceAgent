@@ -114,7 +114,7 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <div className={cn("fixed inset-0 z-50", open ? "visible" : "invisible pointer-events-none")} aria-hidden={!open}>
       <div
-        className={cn("absolute inset-0 bg-gray-900/30 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
+        className={cn("absolute inset-0 bg-scrim/30 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
         onClick={onClose}
       />
       <aside

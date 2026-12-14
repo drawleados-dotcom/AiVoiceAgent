@@ -28,7 +28,7 @@ export function Drawer({
   return createPortal(
     <div className={cn("fixed inset-0 z-40", open ? "visible" : "pointer-events-none invisible")} aria-hidden={!open}>
       <div
-        className={cn("absolute inset-0 bg-gray-900/25 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
+        className={cn("absolute inset-0 bg-scrim/25 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
         onClick={onClose}
       />
       <aside
