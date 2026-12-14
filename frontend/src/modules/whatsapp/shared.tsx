@@ -3,6 +3,7 @@ import { Check, CheckCheck, CircleAlert, Clock, Copy, ShieldCheck } from "lucide
 import { Badge, ConfiguredBadge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { ErrorState, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Textarea, Toggle } from "@/components/ui/Form";
 import { useResource } from "@/hooks/useResource";
@@ -173,35 +174,35 @@ export function ConnectionCard() {
 }
 
 export function AiReplyCard() {
-  const { value, patch, save, saving, loading, error, reload } = useSettingsSection("whatsapp");
+  const { value, patch, save, saving, editing, startEdit, cancelEdit, loading, error, reload } = useSettingsSection("whatsapp");
   if (loading) return <PageLoader className="min-h-24" />;
   if (error || !value) return <ErrorState message={error ?? "Could not load settings."} onRetry={reload} />;
   return (
     <Card>
       <CardHeader title="AI replies" />
       <CardBody className="flex flex-col gap-4">
-        <Toggle
-          label="Reply with AI when no rule matches"
-          description="Uses the active AI model. Can be turned off per conversation."
-          checked={value.ai_reply_enabled}
-          onChange={(v) => patch({ ai_reply_enabled: v })}
-        />
-        <Field label="Business instructions">
-          {(id) => (
-            <Textarea
-              id={id}
-              rows={5}
-              value={value.ai_instructions}
-              onChange={(e) => patch({ ai_instructions: e.target.value })}
-              placeholder="Opening hours, services, tone, what to escalate to a person…"
-              maxLength={10000}
-            />
-          )}
-        </Field>
-        <div className="flex justify-end">
-          <Button variant="primary" loading={saving} onClick={() => void save()}>
-            Save
-          </Button>
+        <EditLock locked={!editing} className="flex flex-col gap-4">
+          <Toggle
+            label="Reply with AI when no rule matches"
+            description="Uses the active AI model. Can be turned off per conversation."
+            checked={value.ai_reply_enabled}
+            onChange={(v) => patch({ ai_reply_enabled: v })}
+          />
+          <Field label="Business instructions">
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={5}
+                value={value.ai_instructions}
+                onChange={(e) => patch({ ai_instructions: e.target.value })}
+                placeholder="Opening hours, services, tone, what to escalate to a person…"
+                maxLength={10000}
+              />
+            )}
+          </Field>
+        </EditLock>
+        <div className="flex justify-end gap-2">
+          <EditActions editing={editing} saving={saving} onEdit={startEdit} onCancel={cancelEdit} onSave={() => void save()} />
         </div>
       </CardBody>
     </Card>

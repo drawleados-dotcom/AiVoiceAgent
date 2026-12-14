@@ -4,9 +4,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { ErrorState, Notice, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Select } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
+import { useEditMode } from "@/hooks/useEditMode";
 import { useResource } from "@/hooks/useResource";
 import { ApiError, errorMessage } from "@/services/api";
 import { settingsApi } from "@/services/settings";
@@ -68,6 +70,12 @@ export default function EmailSettings() {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const { editing, startEdit, cancelEdit, finishEdit } = useEditMode({ form, provider }, (saved) => {
+    setForm(saved.form);
+    setProvider(saved.provider);
+    setErrors({});
+    setTest(null);
+  });
 
   // Fill the form from the server on load and after save/remove.
   useEffect(() => {
@@ -134,6 +142,7 @@ export default function EmailSettings() {
     try {
       const saved = await settingsApi.saveEmail(value);
       res.setData(saved);
+      finishEdit();
       toast.success("Email settings saved");
     } catch (e) {
       if (!showFieldErrors(e)) toast.error(errorMessage(e));
@@ -160,6 +169,7 @@ export default function EmailSettings() {
   const onRemove = async () => {
     const after = await settingsApi.removeEmail();
     res.setData(after);
+    finishEdit();
     setTest(null);
     toast.success("Saved email settings removed");
   };
@@ -194,7 +204,7 @@ export default function EmailSettings() {
             <Notice>These values come from the server's .env file. Saving here overrides them.</Notice>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-2">
             <Field label="Mail provider">
               {(id) => (
                 <Select id={id} value={provider} onChange={(e) => chooseProvider(e.target.value as Provider)}>
@@ -306,7 +316,7 @@ export default function EmailSettings() {
                 />
               )}
             </Field>
-          </div>
+          </EditLock>
 
           {provider === "gmail" && (
             <Notice>
@@ -333,9 +343,14 @@ export default function EmailSettings() {
               <Button icon={Send} loading={testing} disabled={saving} onClick={() => void onTest()} title={`Sends to ${current.test_recipient}`}>
                 Send test email
               </Button>
-              <Button variant="primary" loading={saving} disabled={testing} onClick={() => void onSave()}>
-                Save
-              </Button>
+              <EditActions
+                editing={editing}
+                saving={saving}
+                saveDisabled={testing}
+                onEdit={startEdit}
+                onCancel={cancelEdit}
+                onSave={() => void onSave()}
+              />
             </div>
           </div>
         </CardBody>

@@ -5,8 +5,10 @@ import { EmailProviderIcon } from "@/components/auth/ProviderMarks";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { Field, Input } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
+import { useEditMode } from "@/hooks/useEditMode";
 import { EmailCard } from "@/modules/account/EmailCard";
 import { errorMessage } from "@/services/api";
 import { authApi } from "@/services/auth";
@@ -20,6 +22,10 @@ export default function ProfilePage() {
   const [name, setName] = useState(user?.name ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { editing, startEdit, cancelEdit, finishEdit } = useEditMode(name, (saved) => {
+    setName(saved);
+    setError(null);
+  });
 
   useEffect(() => setName(user?.name ?? ""), [user?.name]);
 
@@ -31,9 +37,14 @@ export default function ProfilePage() {
       return;
     }
     setError(null);
+    if (name.trim() === user.name) {
+      finishEdit();
+      return;
+    }
     setBusy(true);
     try {
       setUser(await authApi.updateProfile(name.trim()));
+      finishEdit();
       toast.success("Profile updated");
     } catch (e) {
       toast.error(errorMessage(e));
@@ -57,11 +68,11 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-2">
             <Field label="Name" error={error} hint="Shown at the top right of every page.">
               {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />}
             </Field>
-          </div>
+          </EditLock>
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-[13px] font-medium text-ink">Last sign-in</dt>
@@ -72,10 +83,8 @@ export default function ProfilePage() {
               <dd className="mt-1.5 text-muted">{formatDate(user.created_at)}</dd>
             </div>
           </dl>
-          <div className="flex justify-end">
-            <Button variant="primary" loading={busy} disabled={name.trim() === user.name} onClick={save}>
-              Save
-            </Button>
+          <div className="flex justify-end gap-2">
+            <EditActions editing={editing} saving={busy} onEdit={startEdit} onCancel={cancelEdit} onSave={() => void save()} />
           </div>
         </CardBody>
       </Card>

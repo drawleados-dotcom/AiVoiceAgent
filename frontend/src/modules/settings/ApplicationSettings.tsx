@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { ErrorState, PageLoader } from "@/components/ui/Feedback";
 import { Field, Select } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
@@ -34,7 +34,7 @@ function timezones(current: string): string[] {
 }
 
 export default function ApplicationSettings() {
-  const { value, patch, save, saving, loading, error, reload } = useSettingsSection("application");
+  const { value, patch, save, saving, editing, startEdit, cancelEdit, loading, error, reload } = useSettingsSection("application");
   const integrations = useResource(settingsApi.integrations);
   const setApp = useAppSettings((s) => s.setApp);
   const zones = useMemo(() => timezones(value?.timezone ?? "UTC"), [value?.timezone]);
@@ -47,7 +47,7 @@ export default function ApplicationSettings() {
       <Card>
         <CardHeader title="Regional" />
         <CardBody className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-3">
             <Field label="Timezone">
               {(id) => (
                 <Select id={id} value={value.timezone} onChange={(e) => patch({ timezone: e.target.value })}>
@@ -78,18 +78,18 @@ export default function ApplicationSettings() {
                 </Select>
               )}
             </Field>
-          </div>
-          <div className="flex justify-end">
-            <Button
-              variant="primary"
-              loading={saving}
-              onClick={async () => {
+          </EditLock>
+          <div className="flex justify-end gap-2">
+            <EditActions
+              editing={editing}
+              saving={saving}
+              onEdit={startEdit}
+              onCancel={cancelEdit}
+              onSave={async () => {
                 const saved = await save();
                 if (saved) setApp(saved);
               }}
-            >
-              Save
-            </Button>
+            />
           </div>
         </CardBody>
       </Card>
