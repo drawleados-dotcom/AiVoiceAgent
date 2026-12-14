@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { ErrorState, Notice, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Select, Toggle } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
@@ -15,7 +15,7 @@ export default function VoiceSettingsPage() {
   const user = useAuthStore((s) => s.user);
   const isAdmin = hasPermission(user, "settings.manage");
   const canWhatsApp = hasPermission(user, "whatsapp.manage");
-  const { value, patch, save, saving, loading, error, reload } = useSettingsSection("voice");
+  const { value, patch, save, saving, editing, startEdit, cancelEdit, loading, error, reload } = useSettingsSection("voice");
   const templates = useResource(() => (canWhatsApp ? waApi.templates() : Promise.resolve([])), [canWhatsApp]);
 
   if (loading) return <PageLoader />;
@@ -41,7 +41,7 @@ export default function VoiceSettingsPage() {
         <Card>
           <CardHeader title="Call preferences" />
           <CardBody>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-2">
               <Field label="Default language">
                 {(id) => (
                   <Select id={id} value={value.default_language} onChange={(e) => patch({ default_language: e.target.value as "en" | "ta" })}>
@@ -100,7 +100,7 @@ export default function VoiceSettingsPage() {
                   onChange={(v) => patch({ record_calls: v })}
                 />
               </div>
-            </div>
+            </EditLock>
           </CardBody>
         </Card>
 
@@ -112,7 +112,7 @@ export default function VoiceSettingsPage() {
               the approved template you choose.
             </p>
             {!canWhatsApp && <Notice>You need WhatsApp access to choose templates.</Notice>}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-2">
               <Toggle
                 label="After a completed call"
                 description="Thank the customer and recap the next step."
@@ -131,14 +131,12 @@ export default function VoiceSettingsPage() {
               <Field label="Template outside the 24-hour window">
                 {(id) => templateSelect(id, value.wa_missed_template_id, (v) => patch({ wa_missed_template_id: v }))}
               </Field>
-            </div>
+            </EditLock>
           </CardBody>
         </Card>
 
-        <div className="flex justify-end">
-          <Button variant="primary" loading={saving} onClick={() => void save()}>
-            Save preferences
-          </Button>
+        <div className="flex justify-end gap-2">
+          <EditActions editing={editing} saving={saving} onEdit={startEdit} onCancel={cancelEdit} onSave={() => void save()} saveLabel="Save preferences" />
         </div>
       </div>
     </Page>

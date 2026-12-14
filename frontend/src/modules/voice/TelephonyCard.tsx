@@ -4,8 +4,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EditActions, EditLock } from "@/components/ui/EditLock";
 import { ErrorState, Notice, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Select } from "@/components/ui/Form";
+import { useEditMode } from "@/hooks/useEditMode";
 import { useResource } from "@/hooks/useResource";
 import { ApiError, errorMessage } from "@/services/api";
 import { voiceApi } from "@/services/voice";
@@ -65,6 +67,11 @@ export function TelephonyCard() {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const { editing, startEdit, cancelEdit, finishEdit } = useEditMode(form, (saved) => {
+    setForm(saved);
+    setErrors({});
+    setTest(null);
+  });
 
   useEffect(() => {
     if (res.data) {
@@ -135,6 +142,7 @@ export function TelephonyCard() {
     setSaving(true);
     try {
       res.setData(await voiceApi.saveTelephony(value));
+      finishEdit();
       toast.success("Exotel connection saved");
     } catch (e) {
       if (!showFieldErrors(e)) toast.error(errorMessage(e));
@@ -164,7 +172,7 @@ export function TelephonyCard() {
           </p>
           {current.source === "env" && <Notice>These values come from the server's .env file. Saving here overrides them.</Notice>}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <EditLock locked={!editing} className="grid gap-4 sm:grid-cols-2">
             <Field label="Account SID" error={errors.account_sid} required>
               {(id) => (
                 <Input id={id} value={form.account_sid} onChange={(e) => patch({ account_sid: e.target.value })} maxLength={120} autoComplete="off" spellCheck={false} />
@@ -200,7 +208,7 @@ export function TelephonyCard() {
             <Field label="Call flow ID (optional)" error={errors.app_id} hint="Blank: outgoing calls connect straight to the AI (Connect Voice AI). Set: they run this flow.">
               {(id) => <Input id={id} value={form.app_id} onChange={(e) => patch({ app_id: e.target.value })} maxLength={40} autoComplete="off" spellCheck={false} />}
             </Field>
-          </div>
+          </EditLock>
 
           {test && <Notice tone={test.ok ? "success" : "danger"}>{test.text}</Notice>}
 
@@ -216,9 +224,7 @@ export function TelephonyCard() {
               <Button icon={PlugZap} loading={testing} disabled={saving} onClick={() => void onTest()}>
                 Test connection
               </Button>
-              <Button variant="primary" loading={saving} disabled={testing} onClick={() => void onSave()}>
-                Save
-              </Button>
+              <EditActions editing={editing} saving={saving} saveDisabled={testing} onEdit={startEdit} onCancel={cancelEdit} onSave={() => void onSave()} />
             </div>
           </div>
         </CardBody>
@@ -260,6 +266,7 @@ export function TelephonyCard() {
         onClose={() => setConfirmRemove(false)}
         onConfirm={async () => {
           res.setData(await voiceApi.removeTelephony());
+          finishEdit();
           setTest(null);
           toast.success("Exotel connection removed");
         }}
