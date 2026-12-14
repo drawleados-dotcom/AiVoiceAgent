@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Zap } from "lucide-react";
+import { Pencil, Zap } from "lucide-react";
 import { Badge, ConfiguredBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -23,6 +23,9 @@ export default function AiSettings() {
   const providers = useResource(settingsApi.aiProviders);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
+  // Saved values stay locked until Edit is clicked; this holds them so Cancel can restore them.
+  const [snapshot, setSnapshot] = useState<typeof value>(null);
+  const editing = snapshot !== null;
 
   if (loading) return <PageLoader />;
   if (error || !value) return <ErrorState message={error ?? "Could not load settings."} onRetry={reload} />;
@@ -30,9 +33,16 @@ export default function AiSettings() {
   const list = providers.data ?? [];
   const selected = list.find((p) => p.id === value.provider);
 
+  const startEdit = () => setSnapshot(value);
+  const cancelEdit = () => {
+    if (snapshot) patch(snapshot);
+    setSnapshot(null);
+  };
+
   const onSave = async () => {
     const saved = await save();
     if (saved) {
+      setSnapshot(null);
       setTest(null);
       void providers.reload();
     }
@@ -74,6 +84,7 @@ export default function AiSettings() {
                     onChange={(e) => patch({ models: { ...value.models, [p.id]: e.target.value } })}
                     placeholder="Model name"
                     aria-label={`${p.label} model`}
+                    disabled={!editing}
                     className="h-9 font-mono text-xs sm:text-xs"
                     maxLength={120}
                   />
@@ -91,7 +102,7 @@ export default function AiSettings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Active provider">
               {(id) => (
-                <Select id={id} value={value.provider} onChange={(e) => patch({ provider: e.target.value as typeof value.provider })}>
+                <Select id={id} value={value.provider} disabled={!editing} onChange={(e) => patch({ provider: e.target.value as typeof value.provider })}>
                   <option value="">None</option>
                   {list.map((p) => (
                     <option key={p.id} value={p.id} disabled={!p.credentials_configured}>
@@ -111,6 +122,7 @@ export default function AiSettings() {
                   max={2}
                   step={0.1}
                   value={value.temperature ?? ""}
+                  disabled={!editing}
                   onChange={(e) => patch({ temperature: e.target.value === "" ? null : Number(e.target.value) })}
                 />
               )}
@@ -123,23 +135,35 @@ export default function AiSettings() {
                   min={2}
                   max={100}
                   value={value.max_history_messages}
+                  disabled={!editing}
                   onChange={(e) => patch({ max_history_messages: Number(e.target.value) })}
                 />
               )}
             </Field>
           </div>
           <Field label="System prompt">
-            {(id) => <Textarea id={id} rows={5} value={value.system_prompt} onChange={(e) => patch({ system_prompt: e.target.value })} maxLength={10000} />}
+            {(id) => <Textarea id={id} rows={5} value={value.system_prompt} disabled={!editing} onChange={(e) => patch({ system_prompt: e.target.value })} maxLength={10000} />}
           </Field>
           {selected && !value.models[selected.id].trim() && <Notice tone="warning">Enter a model name for {selected.label}.</Notice>}
           {test && <Notice tone={test.ok ? "success" : "danger"}>{test.text}</Notice>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button icon={Zap} loading={testing} disabled={!selected?.configured} onClick={runTest}>
+            <Button icon={Zap} loading={testing} disabled={!selected?.configured || editing} onClick={runTest} title={editing ? "Save your changes first" : undefined}>
               Test connection
             </Button>
-            <Button variant="primary" loading={saving} onClick={() => void onSave()}>
-              Save
-            </Button>
+            {editing ? (
+              <>
+                <Button variant="ghost" disabled={saving} onClick={cancelEdit}>
+                  Cancel
+                </Button>
+                <Button variant="primary" loading={saving} onClick={() => void onSave()}>
+                  Save
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" icon={Pencil} onClick={startEdit}>
+                Edit
+              </Button>
+            )}
           </div>
         </CardBody>
       </Card>
