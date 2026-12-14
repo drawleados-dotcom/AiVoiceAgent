@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Bot, Info, MessageCircle, Send, X } from "lucide-react";
+import { ArrowLeft, Bot, Info, MessageCircle, Phone, PhoneIncoming, PhoneOutgoing, Send, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -11,15 +11,18 @@ import { useDebounced } from "@/hooks/useDebounced";
 import { useInterval } from "@/hooks/useInterval";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useResource } from "@/hooks/useResource";
+import { CallStatusBadge, isLiveCall, PlaceCallModal } from "@/modules/voice/shared";
 import { ConnectionBadge, MessageStatusIcon } from "@/modules/whatsapp/shared";
 import { errorMessage } from "@/services/api";
 import { authApi } from "@/services/auth";
 import { waApi } from "@/services/whatsapp";
+import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 import type { UserBrief } from "@/types/auth";
 import type { WaConversation, WaConversationDetail, WaStatus } from "@/types/whatsapp";
 import { cn } from "@/utils/cn";
-import { formatDateTime, formatPhone, formatTime, relativeTime, shortStamp } from "@/utils/format";
+import { formatDateTime, formatDuration, formatPhone, formatTime, relativeTime, shortStamp } from "@/utils/format";
+import { hasPermission } from "@/utils/permissions";
 
 type Filter = "open" | "closed" | "me" | "unassigned" | "all";
 const FILTERS: { value: Filter; label: string }[] = [
@@ -46,6 +49,20 @@ function DetailsPanel({
   onClose?: () => void;
 }) {
   const activity = useResource(() => waApi.conversationActivity(conv.id), [conv.id, conv.status, conv.assigned_user_id, conv.ai_reply_enabled]);
+  const navigate = useNavigate();
+  const canVoice = hasPermission(useAuthStore((s) => s.user), "voice.manage");
+  const calls = useResource(() => waApi.conversationCalls(conv.id), [conv.id]);
+  const [calling, setCalling] = useState(false);
+  const liveCall = calls.data?.some((c) => isLiveCall(c) || c.followup_status === "pending");
+  const reloadCalls = calls.reload;
+  const reloadActivity = activity.reload;
+  const refreshCalls = useCallback(() => {
+    if (liveCall) {
+      void reloadCalls();
+      void reloadActivity();
+    }
+  }, [liveCall, reloadCalls, reloadActivity]);
+  useInterval(refreshCalls, 5000);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
@@ -119,6 +136,44 @@ function DetailsPanel({
             </div>
           )}
           <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Voice calls</span>
+              {canVoice && (
+                <Button size="sm" icon={Phone} onClick={() => setCalling(true)}>
+                  Call
+                </Button>
+              )}
+            </div>
+            {calls.loading && !calls.data ? (
+              <Spinner className="h-4 w-4" />
+            ) : !calls.data?.length ? (
+              <p className="text-xs text-muted">No calls with this contact.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {calls.data.slice(0, 6).map((c) => (
+                  <li key={c.id} className="rounded-md border border-line px-2.5 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-ink">
+                        {c.direction === "inbound" ? <PhoneIncoming className="h-3.5 w-3.5 text-muted" /> : <PhoneOutgoing className="h-3.5 w-3.5 text-muted" />}
+                        <span title={formatDateTime(c.started_at)}>{relativeTime(c.started_at)}</span>
+                        {c.duration_seconds > 0 && <span className="text-muted">· {formatDuration(c.duration_seconds)}</span>}
+                      </span>
+                      <CallStatusBadge status={c.status} />
+                    </div>
+                    {c.agent_name && <div className="mt-1 text-muted">{c.agent_name}</div>}
+                    {c.summary && <p className="mt-1 line-clamp-3 text-ink">{c.summary}</p>}
+                    {c.error && <p className="mt-1 text-danger">{c.error}</p>}
+                    {canVoice && c.has_transcript && (
+                      <button type="button" className="mt-1 font-medium text-accent hover:underline" onClick={() => navigate(`/voice/transcripts/${c.id}`)}>
+                        Transcript
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
             <div className="mb-2 text-xs font-medium text-muted">Activity</div>
             {activity.loading && !activity.data ? (
               <Spinner className="h-4 w-4" />
@@ -139,6 +194,16 @@ function DetailsPanel({
           </div>
         </div>
       </div>
+      <PlaceCallModal
+        open={calling}
+        onClose={() => setCalling(false)}
+        number={`+${conv.contact.wa_id}`}
+        title={`Call ${displayName(conv)}`}
+        onPlaced={() => {
+          void calls.reload();
+          void activity.reload();
+        }}
+      />
     </div>
   );
 }

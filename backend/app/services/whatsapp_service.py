@@ -224,6 +224,12 @@ def run_automation(message_id: int) -> None:
             if rule is not None and rule.response_type == "text" and rule.response_text.strip():
                 send_outbound(db, conv, rule.response_text, automated=True)
                 log_activity(db, "whatsapp", "rule_reply", f"Rule “{rule.name}” replied", entity_type="wa_conversation", entity_id=conv.id, commit=True)
+            elif rule is not None and rule.response_type == "call":
+                from app.services.voice.whatsapp_link import request_callback
+
+                if rule.response_text.strip():
+                    send_outbound(db, conv, rule.response_text, automated=True)
+                request_callback(db, conv, rule)
             elif (rule is not None and rule.response_type == "ai") or (
                 rule is None and cfg.get("ai_reply_enabled") and conv.ai_reply_enabled
             ):

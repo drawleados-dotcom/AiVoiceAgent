@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
+import { EmptyState, ErrorState, Notice, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Select, Textarea, Toggle } from "@/components/ui/Form";
 import { IconAction } from "@/components/ui/IconAction";
 import { Modal } from "@/components/ui/Modal";
@@ -13,9 +13,13 @@ import { Table, td, th } from "@/components/ui/Table";
 import { useResource } from "@/hooks/useResource";
 import { AiReplyCard } from "@/modules/whatsapp/shared";
 import { errorMessage } from "@/services/api";
+import { voiceApi } from "@/services/voice";
 import { waApi } from "@/services/whatsapp";
+import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
+import type { VoiceAgent } from "@/types/voice";
 import type { WaRule, WaRuleInput } from "@/types/whatsapp";
+import { hasPermission } from "@/utils/permissions";
 
 const EMPTY: WaRuleInput = {
   name: "",
@@ -24,8 +28,15 @@ const EMPTY: WaRuleInput = {
   keywords: [],
   response_type: "text",
   response_text: "",
+  call_agent_id: null,
   is_active: true,
   priority: 100,
+};
+
+const RESPONSE: Record<WaRuleInput["response_type"], { label: string; tone: "accent" | "neutral" | "success" }> = {
+  text: { label: "Fixed reply", tone: "neutral" },
+  ai: { label: "AI reply", tone: "accent" },
+  call: { label: "Voice call", tone: "success" },
 };
 
 function triggerLabel(r: WaRule) {
@@ -35,7 +46,19 @@ function triggerLabel(r: WaRule) {
   return `Message ${how} ${r.keywords.map((k) => `“${k}”`).join(", ")}`;
 }
 
-function RuleModal({ open, rule, onClose, onSaved }: { open: boolean; rule: WaRule | null; onClose: () => void; onSaved: (r: WaRule) => void }) {
+function RuleModal({
+  open,
+  rule,
+  agents,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  rule: WaRule | null;
+  agents: VoiceAgent[] | null;
+  onClose: () => void;
+  onSaved: (r: WaRule) => void;
+}) {
   const [form, setForm] = useState<WaRuleInput>(EMPTY);
   const [keywords, setKeywords] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -57,6 +80,7 @@ function RuleModal({ open, rule, onClose, onSaved }: { open: boolean; rule: WaRu
     if (!form.name.trim()) errs.name = "Name is required.";
     if (form.trigger_type === "keyword" && !kw.length) errs.keywords = "Add at least one keyword.";
     if (form.response_type === "text" && !form.response_text.trim()) errs.response = "Reply text is required.";
+    if (form.response_type === "call" && !form.call_agent_id) errs.agent = "Choose the agent that calls.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -124,14 +148,40 @@ function RuleModal({ open, rule, onClose, onSaved }: { open: boolean; rule: WaRu
             <Select id={id} value={form.response_type} onChange={(e) => set("response_type", e.target.value as WaRuleInput["response_type"])}>
               <option value="text">Fixed reply</option>
               <option value="ai">AI reply</option>
+              <option value="call">Call the customer (voice agent)</option>
             </Select>
           )}
         </Field>
         <Field label="Priority" hint="Lower runs first">
           {(id) => <Input id={id} type="number" min={0} max={10000} value={form.priority} onChange={(e) => set("priority", Number(e.target.value))} />}
         </Field>
+        {form.response_type === "call" && (
+          <Field
+            label="Voice agent"
+            required
+            error={errors.agent}
+            hint="It phones the contact's WhatsApp number through Exotel. At most once per 10 minutes and 3 times a day per contact."
+            className="sm:col-span-2"
+          >
+            {(id) =>
+              agents === null ? (
+                <Notice>You need Voice Agent access to choose an agent.</Notice>
+              ) : (
+                <Select id={id} value={form.call_agent_id ?? ""} onChange={(e) => set("call_agent_id", e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">Choose an agent</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id} disabled={!a.is_active || !a.outbound_enabled}>
+                      {a.name}
+                      {!a.is_active || !a.outbound_enabled ? " (outgoing calls off)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              )
+            }
+          </Field>
+        )}
         <Field
-          label={form.response_type === "text" ? "Reply text" : "Extra AI instructions"}
+          label={form.response_type === "text" ? "Reply text" : form.response_type === "call" ? "Reply before calling (optional)" : "Extra AI instructions"}
           required={form.response_type === "text"}
           error={errors.response}
           className="sm:col-span-2"
@@ -148,6 +198,8 @@ function RuleModal({ open, rule, onClose, onSaved }: { open: boolean; rule: WaRu
 
 export default function Automation() {
   const { data, loading, error, reload, setData } = useResource(waApi.rules);
+  const canVoice = hasPermission(useAuthStore((s) => s.user), "voice.manage");
+  const agents = useResource(() => (canVoice ? voiceApi.agents() : Promise.resolve(null)), [canVoice]);
   const [modal, setModal] = useState<{ open: boolean; rule: WaRule | null }>({ open: false, rule: null });
   const [deleting, setDeleting] = useState<WaRule | null>(null);
 
@@ -204,7 +256,10 @@ export default function Automation() {
                       <span className="line-clamp-2">{triggerLabel(r)}</span>
                     </td>
                     <td className={td}>
-                      <Badge tone={r.response_type === "ai" ? "accent" : "neutral"}>{r.response_type === "ai" ? "AI reply" : "Fixed reply"}</Badge>
+                      <Badge tone={RESPONSE[r.response_type].tone}>{RESPONSE[r.response_type].label}</Badge>
+                      {r.response_type === "call" && r.call_agent_id && (
+                        <div className="mt-0.5 text-xs text-muted">{agents.data?.find((a) => a.id === r.call_agent_id)?.name ?? "Agent"}</div>
+                      )}
                     </td>
                     <td className={td}>
                       <Toggle size="sm" checked={r.is_active} onChange={(v) => void toggle(r, v)} />
@@ -225,7 +280,7 @@ export default function Automation() {
 
       <AiReplyCard />
 
-      <RuleModal open={modal.open} rule={modal.rule} onClose={() => setModal({ open: false, rule: null })} onSaved={upsert} />
+      <RuleModal open={modal.open} rule={modal.rule} agents={agents.data ?? null} onClose={() => setModal({ open: false, rule: null })} onSaved={upsert} />
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}

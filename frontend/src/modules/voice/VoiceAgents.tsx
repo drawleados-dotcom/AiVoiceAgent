@@ -122,13 +122,13 @@ function AgentModal({
             </Select>
           )}
         </Field>
-        <Field label="Provider voice ID" hint="Optional. Overrides the voice for your TTS provider." className="sm:col-span-2">
+        <Field label="Gemini voice name" hint="Optional, e.g. Kore, Puck, Charon, Aoede. Overrides the voice above." className="sm:col-span-2">
           {(id) => <Input id={id} value={form.voice_id ?? ""} onChange={(e) => set("voice_id", e.target.value)} maxLength={120} />}
         </Field>
-        <Field label="Greeting" className="sm:col-span-2">
+        <Field label="Greeting" hint="The first thing the agent says when a call connects." className="sm:col-span-2">
           {(id) => <Input id={id} value={form.greeting} onChange={(e) => set("greeting", e.target.value)} maxLength={2000} />}
         </Field>
-        <Field label="Instructions" className="sm:col-span-2">
+        <Field label="Instructions" hint="Who the agent is, what the business does, prices, hours, what to collect and when to end the call." className="sm:col-span-2">
           {(id) => (
             <Textarea id={id} rows={6} value={form.instructions} onChange={(e) => set("instructions", e.target.value)} maxLength={20000} />
           )}
@@ -139,13 +139,31 @@ function AgentModal({
         <div className="flex flex-col gap-2">
           <Toggle label="Incoming calls" checked={form.inbound_enabled} onChange={(v) => set("inbound_enabled", v)} />
           {form.inbound_enabled && (
-            <Input placeholder="Inbound number" value={form.inbound_number ?? ""} onChange={(e) => set("inbound_number", e.target.value)} inputMode="tel" />
+            <>
+              <Input
+                placeholder="ExoPhone it answers"
+                aria-label="Incoming number"
+                value={form.inbound_number ?? ""}
+                onChange={(e) => set("inbound_number", e.target.value)}
+                inputMode="tel"
+              />
+              <p className="text-xs text-muted">Blank: answers calls to any ExoPhone that no other agent has.</p>
+            </>
           )}
         </div>
         <div className="flex flex-col gap-2">
           <Toggle label="Outgoing calls" checked={form.outbound_enabled} onChange={(v) => set("outbound_enabled", v)} />
           {form.outbound_enabled && (
-            <Input placeholder="Caller ID" value={form.outbound_caller_id ?? ""} onChange={(e) => set("outbound_caller_id", e.target.value)} inputMode="tel" />
+            <>
+              <Input
+                placeholder="Caller ID (ExoPhone)"
+                aria-label="Caller ID"
+                value={form.outbound_caller_id ?? ""}
+                onChange={(e) => set("outbound_caller_id", e.target.value)}
+                inputMode="tel"
+              />
+              <p className="text-xs text-muted">Blank: the ExoPhone from Voice Settings.</p>
+            </>
           )}
         </div>
         <div className="sm:col-span-2">

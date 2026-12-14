@@ -25,6 +25,14 @@ class VoiceSettingsIn(BaseModel):
     record_calls: bool = True
     max_call_minutes: int = Field(default=10, ge=1, le=120)
     silence_timeout_seconds: int = Field(default=8, ge=2, le=60)
+    # Added to 10-digit numbers when dialling and when matching callers to WhatsApp contacts.
+    default_country_code: str = Field(default="91", pattern=r"^[1-9]\d{0,3}$")
+    # WhatsApp follow-up after a completed call: summary text inside the 24-hour window, else the template.
+    wa_followup_completed: bool = False
+    wa_completed_template_id: int | None = None
+    # WhatsApp message when an outgoing call is not answered (busy / no answer / failed).
+    wa_followup_missed: bool = False
+    wa_missed_template_id: int | None = None
 
 
 class WhatsAppSettingsIn(BaseModel):

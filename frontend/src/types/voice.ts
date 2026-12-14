@@ -33,7 +33,16 @@ export interface Call {
   duration_seconds: number;
   provider: string | null;
   summary: string | null;
+  recording_url: string | null;
+  /** Why the call failed or ended early. */
+  error: string | null;
+  /** WhatsApp follow-up after the call. */
+  followup_status: "pending" | "sent" | "failed" | "skipped" | null;
+  followup_detail: string | null;
   has_transcript: boolean;
+  /** The customer's WhatsApp contact, matched by phone number. */
+  contact_name: string | null;
+  conversation_id: number | null;
 }
 
 export interface TranscriptLine {
@@ -62,6 +71,36 @@ export interface VoiceOverview {
   total_calls: number;
   completed_calls: number;
   avg_duration_seconds: number;
-  pipeline: { stt: boolean; ai: boolean; tts: boolean; telephony: boolean };
+  /** telephony: Exotel · voice_ai: Gemini Live · ai: summaries · whatsapp: follow-ups */
+  pipeline: { telephony: boolean; voice_ai: boolean; ai: boolean; whatsapp: boolean };
   performance: AgentPerformance[];
+}
+
+export type ExotelHost = "api.exotel.com" | "api.in.exotel.com";
+
+/** Voice Settings → Exotel connection. `source`: "app" saved here, "env" TELEPHONY_* in .env, "none". */
+export interface TelephonySettings {
+  source: "app" | "env" | "none";
+  account_sid: string;
+  api_key: string;
+  api_host: ExotelHost;
+  caller_id: string;
+  app_id: string;
+  has_token: boolean;
+  env_configured: boolean;
+  stream_url: string;
+  status_callback_url: string;
+  outbound_mode: "stream" | "flow";
+  voice_ai: boolean;
+  voice_models: string[];
+}
+
+export interface TelephonySettingsInput {
+  account_sid: string;
+  api_key: string;
+  /** null keeps the token saved in the app. */
+  api_token: string | null;
+  api_host: ExotelHost;
+  caller_id: string;
+  app_id: string;
 }

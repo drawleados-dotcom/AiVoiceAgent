@@ -18,10 +18,10 @@ export default function VoiceOverview() {
   if (error || !data) return <ErrorState message={error ?? "Could not load overview."} onRetry={reload} />;
 
   const steps = [
-    { label: "Speech-to-Text", ok: data.pipeline.stt },
-    { label: "AI model", ok: data.pipeline.ai },
-    { label: "Text-to-Speech", ok: data.pipeline.tts },
-    { label: "Telephony", ok: data.pipeline.telephony },
+    { label: "Phone line (Exotel)", ok: data.pipeline.telephony },
+    { label: "Realtime AI voice (Gemini Live)", ok: data.pipeline.voice_ai },
+    { label: "AI model (call summaries)", ok: data.pipeline.ai },
+    { label: "WhatsApp (follow-ups)", ok: data.pipeline.whatsapp },
   ];
 
   return (
@@ -47,7 +47,15 @@ export default function VoiceOverview() {
                 <ConfiguredBadge ok={s.ok} />
               </div>
             ))}
-            {!data.pipeline.telephony && <p className="mt-2 text-xs text-muted">Calling stays disabled until telephony is configured on the server.</p>}
+            {!data.pipeline.telephony && (
+              <p className="mt-2 text-xs text-muted">
+                Calling stays off until Exotel is connected in{" "}
+                <button type="button" className="font-medium text-accent hover:underline" onClick={() => navigate("/voice/settings")}>
+                  Voice Settings
+                </button>
+                .
+              </p>
+            )}
           </CardBody>
         </Card>
 

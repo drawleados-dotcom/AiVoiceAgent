@@ -77,6 +77,7 @@ SMTP_SECURITY=starttls
 
 - **Google Cloud** → OAuth client (Web): authorized JavaScript origin `https://<domain>`. For redirect mode, set the redirect URI to `https://<domain>/api/auth/google/callback`.
 - **Meta for Developers** → WhatsApp webhook: callback URL `https://<domain>/api/whatsapp/webhook`, verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to `messages`.
+- **Exotel** → save the account in Voice → Settings, which shows the two URLs to use: the Voicebot applet URL (`wss://<domain>/api/voice/exotel/stream/<token>`) for the inbound flow, and the status callback. Outbound calls need Exotel's Connect Voice AI enabled on the account, or a flow (App ID) containing that Voicebot applet. The WebSocket needs the `/api/voice/exotel/stream/` location from `deploy/nginx/aios.conf`; the automatic deploy does not change nginx, so add it by hand once.
 
 ## Updating
 

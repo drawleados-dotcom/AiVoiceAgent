@@ -1,70 +1,45 @@
-"""Voice pipeline architecture: Speech-to-Text -> AI model -> Text-to-Speech.
+"""Voice calls: Exotel carries the phone call, Gemini Live listens and speaks in real time.
 
-Concrete STT / TTS / telephony adapters are added per provider once credentials
-exist. Until then the pipeline reports itself as unavailable and no calls are placed.
+The AI model chosen in Settings → AI Models writes call summaries and WhatsApp follow-ups.
 """
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
+
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 
 LANGUAGES = {"en": "English", "ta": "Tamil"}
 LANGUAGE_LOCALES = {"en": "en-IN", "ta": "ta-IN"}
 
+# Agent "voice" choice -> Gemini prebuilt voice. An agent's provider voice ID overrides it.
+VOICE_NAMES = {"female": "Kore", "male": "Charon", "neutral": "Puck"}
+
 
 class VoiceUnavailable(Exception):
     pass
 
 
-class SpeechToText(ABC):
-    @abstractmethod
-    async def transcribe(self, audio: bytes, language: str) -> str: ...
+def live_models() -> list[str]:
+    return [m.strip() for m in settings.gemini_live_models.split(",") if m.strip()]
 
 
-class TextToSpeech(ABC):
-    @abstractmethod
-    async def synthesize(self, text: str, language: str, voice: str) -> bytes: ...
-
-
-class TelephonyProvider(ABC):
-    @abstractmethod
-    def place_call(self, to_number: str, from_number: str, agent_id: int) -> str:
-        """Returns the provider call id."""
+def live_available() -> bool:
+    return bool(settings.gemini_api_key and live_models())
 
 
 @dataclass
 class PipelineStatus:
-    stt: bool
-    tts: bool
-    telephony: bool
+    telephony: bool  # Exotel connected
+    voice_ai: bool  # Gemini Live (speech in and out)
 
     @property
     def ready(self) -> bool:
-        return self.stt and self.tts and self.telephony
+        return self.telephony and self.voice_ai
 
 
-def pipeline_status() -> PipelineStatus:
-    return PipelineStatus(
-        stt=bool(settings.stt_provider and settings.stt_api_key),
-        tts=bool(settings.tts_provider and settings.tts_api_key),
-        telephony=bool(
-            settings.telephony_provider and settings.telephony_account_id and settings.telephony_auth_token
-        ),
-    )
+def pipeline_status(db: Session) -> PipelineStatus:
+    from app.services.telephony_settings import active_config
 
-
-# Registry of provider adapters, keyed by TELEPHONY_PROVIDER / STT_PROVIDER / TTS_PROVIDER.
-TELEPHONY_ADAPTERS: dict[str, type[TelephonyProvider]] = {}
-STT_ADAPTERS: dict[str, type[SpeechToText]] = {}
-TTS_ADAPTERS: dict[str, type[TextToSpeech]] = {}
-
-
-def get_telephony() -> TelephonyProvider:
-    status = pipeline_status()
-    if not status.telephony:
-        raise VoiceUnavailable("Telephony is not configured.")
-    adapter = TELEPHONY_ADAPTERS.get(settings.telephony_provider.lower())
-    if adapter is None:
-        raise VoiceUnavailable(f"No adapter is installed for telephony provider '{settings.telephony_provider}'.")
-    return adapter()
+    cfg, _ = active_config(db)
+    return PipelineStatus(telephony=cfg.enabled, voice_ai=live_available())

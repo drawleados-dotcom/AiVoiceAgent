@@ -1,28 +1,45 @@
-import { ConfiguredBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { ErrorState, PageLoader } from "@/components/ui/Feedback";
+import { ErrorState, Notice, PageLoader } from "@/components/ui/Feedback";
 import { Field, Input, Select, Toggle } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
 import { useResource } from "@/hooks/useResource";
 import { useSettingsSection } from "@/hooks/useSettingsSection";
-import { voiceApi } from "@/services/voice";
+import { TelephonyCard } from "@/modules/voice/TelephonyCard";
+import { waApi } from "@/services/whatsapp";
+import { useAuthStore } from "@/stores/authStore";
 import { LANGUAGES, VOICES } from "@/utils/constants";
+import { hasPermission } from "@/utils/permissions";
 
 export default function VoiceSettingsPage() {
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = hasPermission(user, "settings.manage");
+  const canWhatsApp = hasPermission(user, "whatsapp.manage");
   const { value, patch, save, saving, loading, error, reload } = useSettingsSection("voice");
-  const overview = useResource(voiceApi.overview);
+  const templates = useResource(() => (canWhatsApp ? waApi.templates() : Promise.resolve([])), [canWhatsApp]);
 
   if (loading) return <PageLoader />;
   if (error || !value) return <ErrorState message={error ?? "Could not load settings."} onRetry={reload} />;
 
-  const pipeline = overview.data?.pipeline;
+  const approved = (templates.data ?? []).filter((t) => t.status === "approved");
+  const templateSelect = (id: string, current: number | null, onChange: (v: number | null) => void) => (
+    <Select id={id} value={current ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">{approved.length ? "No template" : "No approved templates"}</option>
+      {approved.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.name} ({t.language})
+        </option>
+      ))}
+    </Select>
+  );
 
   return (
     <Page className="max-w-3xl">
       <div className="flex flex-col gap-4">
+        {isAdmin && <TelephonyCard />}
+
         <Card>
-          <CardHeader title="Voice preferences" />
+          <CardHeader title="Call preferences" />
           <CardBody>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Default language">
@@ -47,19 +64,12 @@ export default function VoiceSettingsPage() {
                   </Select>
                 )}
               </Field>
-              <Field label="Maximum call length (minutes)">
+              <Field label="Maximum call length (minutes)" hint="The agent wraps up and says goodbye before this.">
                 {(id) => (
-                  <Input
-                    id={id}
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={value.max_call_minutes}
-                    onChange={(e) => patch({ max_call_minutes: Number(e.target.value) })}
-                  />
+                  <Input id={id} type="number" min={1} max={120} value={value.max_call_minutes} onChange={(e) => patch({ max_call_minutes: Number(e.target.value) })} />
                 )}
               </Field>
-              <Field label="Silence timeout (seconds)">
+              <Field label="Silence timeout (seconds)" hint="After this much silence the agent checks in; then it ends the call.">
                 {(id) => (
                   <Input
                     id={id}
@@ -71,36 +81,65 @@ export default function VoiceSettingsPage() {
                   />
                 )}
               </Field>
-              <div className="sm:col-span-2">
-                <Toggle label="Record calls" checked={value.record_calls} onChange={(v) => patch({ record_calls: v })} />
+              <Field label="Default country code" hint="Added to 10-digit numbers, e.g. 91 for India.">
+                {(id) => (
+                  <Input
+                    id={id}
+                    value={value.default_country_code}
+                    onChange={(e) => patch({ default_country_code: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+                    inputMode="numeric"
+                    maxLength={4}
+                  />
+                )}
+              </Field>
+              <div className="flex items-end pb-1">
+                <Toggle
+                  label="Record calls"
+                  description="Outgoing calls through Connect Voice AI. For flows, turn on Record in the Voicebot applet."
+                  checked={value.record_calls}
+                  onChange={(v) => patch({ record_calls: v })}
+                />
               </div>
-            </div>
-            <div className="mt-5 flex justify-end">
-              <Button variant="primary" loading={saving} onClick={() => void save()}>
-                Save
-              </Button>
             </div>
           </CardBody>
         </Card>
 
         <Card>
-          <CardHeader title="Providers" />
-          <CardBody className="flex flex-col divide-y divide-line py-1">
-            {[
-              { label: "Speech-to-Text", ok: pipeline?.stt, env: "STT_PROVIDER, STT_API_KEY" },
-              { label: "Text-to-Speech", ok: pipeline?.tts, env: "TTS_PROVIDER, TTS_API_KEY" },
-              { label: "Telephony", ok: pipeline?.telephony, env: "TELEPHONY_PROVIDER, TELEPHONY_ACCOUNT_ID, TELEPHONY_AUTH_TOKEN" },
-            ].map((p) => (
-              <div key={p.label} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium">{p.label}</div>
-                  <div className="truncate font-mono text-[11px] text-muted">{p.env}</div>
-                </div>
-                <ConfiguredBadge ok={!!p.ok} />
-              </div>
-            ))}
+          <CardHeader title="WhatsApp follow-up" />
+          <CardBody className="flex flex-col gap-4">
+            <p className="text-sm text-muted">
+              After a call, AIOS can message the customer on WhatsApp. Inside WhatsApp's 24-hour window it sends a short AI-written message; outside it,
+              the approved template you choose.
+            </p>
+            {!canWhatsApp && <Notice>You need WhatsApp access to choose templates.</Notice>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Toggle
+                label="After a completed call"
+                description="Thank the customer and recap the next step."
+                checked={value.wa_followup_completed}
+                onChange={(v) => patch({ wa_followup_completed: v })}
+              />
+              <Field label="Template outside the 24-hour window">
+                {(id) => templateSelect(id, value.wa_completed_template_id, (v) => patch({ wa_completed_template_id: v }))}
+              </Field>
+              <Toggle
+                label="When an outgoing call is not answered"
+                description="Busy, no answer or failed."
+                checked={value.wa_followup_missed}
+                onChange={(v) => patch({ wa_followup_missed: v })}
+              />
+              <Field label="Template outside the 24-hour window">
+                {(id) => templateSelect(id, value.wa_missed_template_id, (v) => patch({ wa_missed_template_id: v }))}
+              </Field>
+            </div>
           </CardBody>
         </Card>
+
+        <div className="flex justify-end">
+          <Button variant="primary" loading={saving} onClick={() => void save()}>
+            Save preferences
+          </Button>
+        </div>
       </div>
     </Page>
   );

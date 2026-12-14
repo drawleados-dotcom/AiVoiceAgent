@@ -33,6 +33,7 @@ Every protected API route checks permissions server-side; the frontend guards on
 ## Credentials
 
 - All provider keys (AI, Google, WhatsApp, voice) are read from `backend/.env` and never returned to the browser.
+- The Exotel API token can also be saved in Voice → Settings: it is encrypted at rest and write-only in the API. Exotel's audio stream and status callbacks reach `/api/voice/exotel/{stream,status}/<token>`, where the token is an HMAC of `SECRET_KEY`; a wrong token is refused.
 - OS Manager connection credentials are encrypted at rest (Fernet, key derived from `SECRET_KEY`) and are write-only in the API.
 - Rotating `SECRET_KEY` invalidates stored OS credentials, which must then be entered again.
 

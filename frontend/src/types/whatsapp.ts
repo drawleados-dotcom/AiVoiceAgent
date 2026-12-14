@@ -69,8 +69,10 @@ export interface WaRuleInput {
   trigger_type: "keyword" | "any" | "first_message";
   match_type: "contains" | "exact" | "starts_with";
   keywords: string[];
-  response_type: "text" | "ai";
+  /** "call": the voice agent in call_agent_id phones the contact. */
+  response_type: "text" | "ai" | "call";
   response_text: string;
+  call_agent_id: number | null;
   is_active: boolean;
   priority: number;
 }

@@ -75,7 +75,7 @@ Every integration is configured in `backend/.env` only. Until it is configured, 
 | Email verification codes | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY`. In development without SMTP, codes are printed in the backend log |
 | AI Chat | `OPENAI_API_KEY` / `GEMINI_API_KEY` / `LOCAL_LLM_BASE_URL`, then pick the provider and model in Settings → AI Models |
 | WhatsApp | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` |
-| Voice | `STT_*`, `TTS_*`, `TELEPHONY_*` plus a provider adapter (see `backend/app/integrations/voice.py`) |
+| Voice calls | Exotel account (SID, API key/token, ExoPhone), saved in Voice → Settings (token encrypted) or `TELEPHONY_*` in `.env`; the AI voice uses `GEMINI_API_KEY` (Gemini Live, models in `GEMINI_LIVE_MODELS`). Needs the nginx WebSocket location in `deploy/nginx/aios.conf` |
 | OS Manager | Per-system base URL and credentials, added in the app (encrypted at rest) |
 
 ## Production build

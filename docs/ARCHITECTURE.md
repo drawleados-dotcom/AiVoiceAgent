@@ -9,7 +9,7 @@ nginx (TLS, static files, /api proxy)            ── production only
 FastAPI  (127.0.0.1:8000)
    ├── auth        sessions, RBAC, Google ID-token verification
    ├── chat        conversations, SSE streaming ──► AI provider adapters
-   ├── voice       agents, calls, transcripts   ──► STT / TTS / telephony adapters
+   ├── voice       agents, calls, transcripts   ──► Exotel (calls, audio WebSocket) ↔ Gemini Live
    ├── whatsapp    inbox, templates, automation ──► Meta WhatsApp Cloud API
    ├── os          connections, approvals, audit ─► external ERP / business APIs
    ├── tracker     projects, tasks, subtasks, activity

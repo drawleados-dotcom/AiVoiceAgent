@@ -116,8 +116,10 @@ class WaRuleIn(BaseModel):
     trigger_type: Literal["keyword", "any", "first_message"] = "keyword"
     match_type: Literal["contains", "exact", "starts_with"] = "contains"
     keywords: list[str] = Field(default_factory=list, max_length=50)
-    response_type: Literal["text", "ai"] = "text"
+    # "call": the voice agent in call_agent_id phones the contact (response_text, if set, is sent first).
+    response_type: Literal["text", "ai", "call"] = "text"
     response_text: str = Field(default="", max_length=4096)
+    call_agent_id: int | None = None
     is_active: bool = True
     priority: int = Field(default=100, ge=0, le=10_000)
 

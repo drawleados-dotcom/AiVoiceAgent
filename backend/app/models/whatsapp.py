@@ -85,7 +85,9 @@ class WaAutomationRule(Base, TimestampMixin):
     trigger_type: Mapped[str] = mapped_column(String(20), nullable=False, default="keyword")  # keyword | any | first_message
     match_type: Mapped[str] = mapped_column(String(20), nullable=False, default="contains")  # contains | exact | starts_with
     keywords: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
-    response_type: Mapped[str] = mapped_column(String(20), nullable=False, default="text")  # text | ai
+    response_type: Mapped[str] = mapped_column(String(20), nullable=False, default="text")  # text | ai | call
     response_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # response_type "call": this voice agent calls the contact back.
+    call_agent_id: Mapped[int | None] = mapped_column(ForeignKey("voice_agents.id", ondelete="SET NULL"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)

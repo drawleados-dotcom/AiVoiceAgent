@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import ORMModel
 
@@ -56,7 +56,14 @@ class CallOut(ORMModel):
     duration_seconds: int
     provider: str | None
     summary: str | None
+    recording_url: str | None = None
+    error: str | None = None
+    followup_status: str | None = None
+    followup_detail: str | None = None
     has_transcript: bool = False
+    # The customer's WhatsApp contact, matched by phone number.
+    contact_name: str | None = None
+    conversation_id: int | None = None
 
 
 class CallDetail(CallOut):
@@ -66,6 +73,48 @@ class CallDetail(CallOut):
 class OutboundCallRequest(BaseModel):
     agent_id: int
     to_number: str = Field(min_length=5, max_length=40)
+
+
+ExotelHost = Literal["api.exotel.com", "api.in.exotel.com"]
+
+
+class TelephonySettingsIn(BaseModel):
+    account_sid: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9_\-]+$")
+    api_key: str = Field(min_length=1, max_length=200, pattern=r"^\S+$")
+    # Blank keeps the token saved in the app.
+    api_token: str | None = Field(default=None, max_length=200, pattern=r"^\S*$")
+    api_host: ExotelHost = "api.exotel.com"
+    caller_id: str = Field(min_length=5, max_length=40, pattern=r"^\+?[0-9][0-9 ()\-]{3,38}$")
+    app_id: str = Field(default="", max_length=40, pattern=r"^[A-Za-z0-9_\-]*$")
+
+    @field_validator("account_sid", "api_key", "caller_id", "app_id", mode="before")
+    @classmethod
+    def _strip(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+
+class TelephonySettingsOut(BaseModel):
+    # "app": saved in Voice Settings; "env": TELEPHONY_* in backend/.env; "none": not set up.
+    source: Literal["app", "env", "none"]
+    account_sid: str
+    api_key: str
+    api_host: str
+    caller_id: str
+    app_id: str
+    has_token: bool
+    env_configured: bool
+    # Paste into the Exotel Voicebot applet (incoming calls, and outgoing calls through a flow).
+    stream_url: str
+    status_callback_url: str
+    # Outgoing calls: "stream" (Connect Voice AI API) or "flow" (through the flow in app_id).
+    outbound_mode: Literal["stream", "flow"]
+    voice_ai: bool
+    voice_models: list[str]
+
+
+class TelephonyTestOut(BaseModel):
+    ok: bool
+    message: str
 
 
 class AgentPerformance(BaseModel):
@@ -83,5 +132,6 @@ class VoiceOverview(BaseModel):
     total_calls: int
     completed_calls: int
     avg_duration_seconds: int
+    # telephony (Exotel), voice_ai (Gemini Live), ai (summaries), whatsapp (follow-ups)
     pipeline: dict[str, bool]
     performance: list[AgentPerformance]

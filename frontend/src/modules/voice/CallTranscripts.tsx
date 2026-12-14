@@ -1,12 +1,14 @@
-import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileText } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, FileText, Headphones, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
 import { useResource } from "@/hooks/useResource";
-import { CallStatusBadge } from "@/modules/voice/shared";
+import { CallStatusBadge, FollowupBadge } from "@/modules/voice/shared";
 import { voiceApi } from "@/services/voice";
+import { useAuthStore } from "@/stores/authStore";
 import { cn } from "@/utils/cn";
 import { formatDateTime, formatDuration } from "@/utils/format";
+import { hasPermission } from "@/utils/permissions";
 
 function offset(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -15,6 +17,7 @@ function offset(ms: number) {
 
 function TranscriptView({ callId }: { callId: number }) {
   const { data, loading, error, reload } = useResource(() => voiceApi.call(callId), [callId]);
+  const canWhatsApp = hasPermission(useAuthStore((s) => s.user), "whatsapp.manage");
   if (loading && !data) return <PageLoader />;
   if (error || !data) return <ErrorState message={error ?? "Could not load call."} onRetry={reload} />;
   return (
@@ -23,11 +26,29 @@ function TranscriptView({ callId }: { callId: number }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">{data.agent_name ?? "Call"}</span>
           <CallStatusBadge status={data.status} />
+          <FollowupBadge call={data} />
         </div>
         <div className="mt-0.5 text-xs text-muted">
           {formatDateTime(data.started_at)} · {formatDuration(data.duration_seconds)} · {data.from_number} → {data.to_number}
+          {data.contact_name ? ` · ${data.contact_name}` : ""}
         </div>
         {data.summary && <p className="mt-2 text-sm text-ink">{data.summary}</p>}
+        {data.error && <p className="mt-2 text-sm text-danger">{data.error}</p>}
+        {data.followup_detail && data.followup_status !== "pending" && <p className="mt-1 text-xs text-muted">WhatsApp: {data.followup_detail}</p>}
+        {(data.recording_url || (data.conversation_id && canWhatsApp)) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {data.recording_url && (
+              <a href={data.recording_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
+                <Headphones className="h-4 w-4" /> Recording
+              </a>
+            )}
+            {data.conversation_id && canWhatsApp && (
+              <Link to={`/whatsapp/inbox/${data.conversation_id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
+                <MessageCircle className="h-4 w-4" /> WhatsApp chat
+              </Link>
+            )}
+          </div>
+        )}
       </div>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {data.transcript.length === 0 ? (

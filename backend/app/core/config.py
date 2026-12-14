@@ -82,15 +82,19 @@ class Settings(BaseSettings):
     whatsapp_api_version: str = "v23.0"
     whatsapp_graph_url: str = "https://graph.facebook.com"
 
-    # Voice
-    telephony_provider: str = ""
-    telephony_account_id: str = ""
-    telephony_auth_token: str = ""
-    telephony_phone_number: str = ""
-    stt_provider: str = ""
-    stt_api_key: str = ""
-    tts_provider: str = ""
-    tts_api_key: str = ""
+    # Voice calls: Exotel telephony. Settings saved in Voice → Voice Settings take precedence.
+    telephony_provider: str = ""  # "exotel"
+    telephony_account_id: str = ""  # Exotel account SID
+    telephony_api_key: str = ""
+    telephony_auth_token: str = ""  # Exotel API token
+    telephony_phone_number: str = ""  # default ExoPhone (caller ID)
+    telephony_api_host: str = "api.exotel.com"  # or api.in.exotel.com (Mumbai)
+    telephony_app_id: str = ""  # optional: Exotel flow (app) with a Voicebot applet, for outgoing calls
+    # Realtime speech on calls (Gemini Live): tried in order, so a busy or retired model falls through.
+    gemini_live_models: str = "gemini-4-live,gemini-3.8-live,gemini-3.1-flash-live-preview"
+    gemini_live_url: str = (
+        "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+    )
 
     # OS Manager
     os_request_timeout_seconds: float = 15

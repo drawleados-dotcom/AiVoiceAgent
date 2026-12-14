@@ -1,12 +1,18 @@
-from fastapi import APIRouter, Depends, Query, Response
+import json
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, WebSocket
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_permission
-from app.auth.permissions import VOICE_MANAGE
+from app.auth.permissions import SETTINGS_MANAGE, VOICE_MANAGE
 from app.core.errors import AppError, not_found
 from app.database.session import get_db
-from app.integrations.voice import VoiceUnavailable, get_telephony, pipeline_status
+from app.integrations import exotel
+from app.integrations import whatsapp as wa
+from app.integrations.voice import live_available, live_models, pipeline_status
 from app.models.user import User
 from app.models.voice import CallRecord, CallTranscript, VoiceAgent
 from app.schemas.voice import (
@@ -14,23 +20,37 @@ from app.schemas.voice import (
     CallDetail,
     CallOut,
     OutboundCallRequest,
+    TelephonySettingsIn,
+    TelephonySettingsOut,
+    TelephonyTestOut,
     TranscriptLineOut,
     VoiceAgentCreate,
     VoiceAgentOut,
     VoiceAgentUpdate,
     VoiceOverview,
 )
+from app.services import telephony_settings
 from app.services.activity import log_activity
 from app.services.ai.registry import active_status
+from app.services.voice import calls as voice_calls
+from app.services.voice.bridge import CallBridge
+from app.services.voice.phone import phone_key
+from app.services.voice.whatsapp_link import contact_index
 
 router = APIRouter(tags=["voice"])
 Manage = Depends(require_permission(VOICE_MANAGE))
+SettingsManage = Depends(require_permission(SETTINGS_MANAGE))
 
 
-def _call_out(c: CallRecord, has_transcript: bool = False) -> CallOut:
+def call_out(c: CallRecord, has_transcript: bool = False, contacts: dict[str, tuple[str, int | None]] | None = None) -> CallOut:
     out = CallOut.model_validate(c)
     out.agent_name = c.agent.name if c.agent else None
     out.has_transcript = has_transcript
+    if contacts is not None:
+        match = contacts.get(phone_key(voice_calls.customer_number(c)))
+        if match:
+            out.contact_name = match[0] or None
+            out.conversation_id = match[1]
     return out
 
 
@@ -66,16 +86,24 @@ def overview(_: User = Manage, db: Session = Depends(get_db)) -> VoiceOverview:
                 completion_rate=round(done / total, 3) if total else 0.0,
             )
         )
-    p = pipeline_status()
+    p = pipeline_status(db)
     return VoiceOverview(
         total_agents=len(agents),
         active_agents=sum(1 for a in agents if a.is_active),
         total_calls=total_calls,
         completed_calls=completed,
         avg_duration_seconds=int(avg),
-        pipeline={"stt": p.stt, "ai": active_status(db)["configured"], "tts": p.tts, "telephony": p.telephony},
+        pipeline={
+            "telephony": p.telephony,
+            "voice_ai": p.voice_ai,
+            "ai": active_status(db)["configured"],
+            "whatsapp": wa.can_send(),
+        },
         performance=perf,
     )
+
+
+# ---------- Agents ----------
 
 
 @router.get("/agents", response_model=list[VoiceAgentOut])
@@ -126,6 +154,9 @@ def delete_agent(agent_id: int, user: User = Manage, db: Session = Depends(get_d
     return Response(status_code=204)
 
 
+# ---------- Calls ----------
+
+
 @router.get("/calls", response_model=list[CallOut])
 def list_calls(
     agent_id: int | None = None,
@@ -146,7 +177,8 @@ def list_calls(
     if with_transcript:
         q = q.where(CallRecord.id.in_(transcript_ids or {-1}))
     rows = db.scalars(q.order_by(CallRecord.started_at.desc().nulls_last(), CallRecord.id.desc()).limit(500)).unique()
-    return [_call_out(c, c.id in transcript_ids) for c in rows]
+    contacts = contact_index(db)
+    return [call_out(c, c.id in transcript_ids, contacts) for c in rows]
 
 
 @router.get("/calls/{call_id}", response_model=CallDetail)
@@ -154,20 +186,116 @@ def get_call(call_id: int, _: User = Manage, db: Session = Depends(get_db)) -> C
     call = db.get(CallRecord, call_id)
     if call is None:
         raise not_found("Call")
-    base = _call_out(call, bool(call.transcript))
+    base = call_out(call, bool(call.transcript), contact_index(db))
     return CallDetail(**base.model_dump(), transcript=[TranscriptLineOut.model_validate(t) for t in call.transcript])
 
 
 @router.post("/calls", response_model=CallOut, status_code=201)
-def place_call(payload: OutboundCallRequest, _: User = Manage, db: Session = Depends(get_db)) -> CallOut:
+def place_call(payload: OutboundCallRequest, user: User = Manage, db: Session = Depends(get_db)) -> CallOut:
     agent = db.get(VoiceAgent, payload.agent_id)
     if agent is None:
         raise not_found("Agent")
-    if not agent.is_active or not agent.outbound_enabled:
-        raise AppError(400, "agent_not_ready", "Enable the agent and outbound calling first.")
     try:
-        get_telephony()
-    except VoiceUnavailable as exc:
-        raise AppError(503, "telephony_not_configured", str(exc)) from exc
-    # A concrete telephony adapter creates the CallRecord when the provider accepts the call.
-    raise AppError(501, "telephony_adapter_missing", "Telephony adapter is not implemented yet.")
+        call = voice_calls.place_outbound_call(db, agent, payload.to_number, user_id=user.id)
+    except voice_calls.CallError as exc:
+        raise AppError(exc.status, exc.code, exc.message) from exc
+    return call_out(call, False, contact_index(db))
+
+
+# ---------- Exotel connection (admins) ----------
+
+
+def _telephony_out(db: Session) -> TelephonySettingsOut:
+    cfg, source = telephony_settings.active_config(db)
+    return TelephonySettingsOut(
+        source=source,
+        account_sid=cfg.account_sid,
+        api_key=cfg.api_key,
+        api_host=cfg.api_host,
+        caller_id=cfg.caller_id,
+        app_id=cfg.app_id,
+        has_token=bool(cfg.api_token),
+        env_configured=telephony_settings.env_config().enabled,
+        stream_url=telephony_settings.stream_url(),
+        status_callback_url=telephony_settings.status_callback_url(),
+        outbound_mode="flow" if cfg.app_id else "stream",
+        voice_ai=live_available(),
+        voice_models=live_models(),
+    )
+
+
+def _form_config(db: Session, payload: TelephonySettingsIn) -> exotel.ExotelConfig:
+    return telephony_settings.build_config(
+        db,
+        account_sid=payload.account_sid,
+        api_key=payload.api_key,
+        api_token=payload.api_token,
+        api_host=payload.api_host,
+        caller_id=payload.caller_id,
+        app_id=payload.app_id,
+    )
+
+
+@router.get("/voice/telephony", response_model=TelephonySettingsOut)
+def read_telephony(_: User = SettingsManage, db: Session = Depends(get_db)) -> TelephonySettingsOut:
+    return _telephony_out(db)
+
+
+@router.put("/voice/telephony", response_model=TelephonySettingsOut)
+def save_telephony(payload: TelephonySettingsIn, user: User = SettingsManage, db: Session = Depends(get_db)) -> TelephonySettingsOut:
+    cfg = _form_config(db, payload)
+    if not cfg.api_token:
+        raise AppError(400, "token_required", "Enter the Exotel API token.", {"fields": [{"field": "api_token", "message": "Enter the API token."}]})
+    telephony_settings.save_config(db, cfg, user.id)
+    log_activity(db, "settings", "telephony_updated", f"Exotel connection saved: account {cfg.account_sid}, caller ID {cfg.caller_id}", user_id=user.id)
+    db.commit()
+    return _telephony_out(db)
+
+
+@router.delete("/voice/telephony", response_model=TelephonySettingsOut)
+def delete_telephony(user: User = SettingsManage, db: Session = Depends(get_db)) -> TelephonySettingsOut:
+    if telephony_settings.delete_config(db):
+        log_activity(db, "settings", "telephony_removed", "Exotel connection removed from the app", user_id=user.id)
+        db.commit()
+    return _telephony_out(db)
+
+
+@router.post("/voice/telephony/test", response_model=TelephonyTestOut)
+def test_telephony(payload: TelephonySettingsIn, _: User = SettingsManage, db: Session = Depends(get_db)) -> TelephonyTestOut:
+    """Check the form's credentials with Exotel, without saving them."""
+    try:
+        exotel.check_credentials(_form_config(db, payload))
+    except exotel.ExotelError as exc:
+        return TelephonyTestOut(ok=False, message=exc.message)
+    return TelephonyTestOut(ok=True, message="Exotel accepted the account SID, API key and token.")
+
+
+# ---------- Exotel webhooks (public; the secret is in the path) ----------
+
+
+@router.post("/voice/exotel/status/{token}", include_in_schema=False)
+async def exotel_status(token: str, request: Request, background: BackgroundTasks) -> dict[str, bool]:
+    if not telephony_settings.token_ok(token):
+        raise not_found()
+    data: dict[str, Any]
+    if "application/json" in request.headers.get("content-type", ""):
+        try:
+            parsed = json.loads(await request.body())
+        except ValueError as exc:
+            raise AppError(400, "invalid_payload", "Invalid JSON payload.") from exc
+        data = parsed if isinstance(parsed, dict) else {}
+    else:
+        form = await request.form()
+        data = {k: v for k, v in form.items() if isinstance(v, str)}
+    call_id, run_after = await run_in_threadpool(voice_calls.apply_status_callback, data)
+    if call_id is not None and run_after:
+        background.add_task(voice_calls.after_call, call_id)
+    return {"ok": True}
+
+
+@router.websocket("/voice/exotel/stream/{token}")
+async def exotel_stream(websocket: WebSocket, token: str) -> None:
+    if not telephony_settings.token_ok(token):
+        await websocket.close(code=1008)
+        return
+    await CallBridge(websocket).run()

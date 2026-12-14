@@ -15,7 +15,9 @@ from app.database.session import SessionLocal, get_db
 from app.integrations import whatsapp as wa
 from app.models.system import ActivityLog
 from app.models.user import User
+from app.models.voice import CallTranscript, VoiceAgent
 from app.models.whatsapp import WaAutomationRule, WaContact, WaConversation, WaMessage, WaTemplate
+from app.schemas.voice import CallOut
 from app.schemas.whatsapp import (
     ActivityOut,
     WaContactIn,
@@ -33,6 +35,7 @@ from app.schemas.whatsapp import (
 )
 from app.services.activity import log_activity
 from app.services.settings_service import get_setting, set_setting
+from app.services.voice.whatsapp_link import calls_for_number
 from app.services.whatsapp_service import (
     get_or_create_conversation,
     process_webhook,
@@ -200,6 +203,25 @@ def conversation_activity(conversation_id: int, _: User = Manage, db: Session = 
     )
 
 
+@router.get("/conversations/{conversation_id}/calls", response_model=list[CallOut])
+def conversation_calls(conversation_id: int, _: User = Manage, db: Session = Depends(get_db)) -> list[CallOut]:
+    """Voice calls with this contact, matched by phone number."""
+    conv = db.get(WaConversation, conversation_id)
+    if conv is None:
+        raise not_found("Conversation")
+    rows = calls_for_number(db, conv.contact.wa_id)
+    with_transcript = set(db.scalars(select(CallTranscript.call_id).where(CallTranscript.call_id.in_([c.id for c in rows] or [-1])).distinct()))
+    out = []
+    for c in rows:
+        item = CallOut.model_validate(c)
+        item.agent_name = c.agent.name if c.agent else None
+        item.has_transcript = c.id in with_transcript
+        item.contact_name = conv.contact.name or None
+        item.conversation_id = conv.id
+        out.append(item)
+    return out
+
+
 @router.post("/messages", response_model=WaMessageOut, status_code=201)
 def send_message(payload: WaSendRequest, user: User = Manage, db: Session = Depends(get_db)) -> WaMessage:
     if not wa.can_send():
@@ -328,16 +350,22 @@ def list_rules(_: User = Manage, db: Session = Depends(get_db)) -> list[WaAutoma
     return list(db.scalars(select(WaAutomationRule).order_by(WaAutomationRule.priority, WaAutomationRule.id)))
 
 
-def _validate_rule(payload: WaRuleIn) -> None:
+def _validate_rule(db: Session, payload: WaRuleIn) -> None:
     if payload.trigger_type == "keyword" and not payload.keywords:
         raise AppError(400, "keywords_required", "Add at least one keyword.")
     if payload.response_type == "text" and not payload.response_text.strip():
         raise AppError(400, "response_required", "Reply text is required.")
+    if payload.response_type == "call":
+        agent = db.get(VoiceAgent, payload.call_agent_id) if payload.call_agent_id else None
+        if agent is None:
+            raise AppError(400, "agent_required", "Choose the voice agent that calls the customer.")
+    else:
+        payload.call_agent_id = None
 
 
 @router.post("/rules", response_model=WaRuleOut, status_code=201)
 def create_rule(payload: WaRuleIn, user: User = Manage, db: Session = Depends(get_db)) -> WaAutomationRule:
-    _validate_rule(payload)
+    _validate_rule(db, payload)
     rule = WaAutomationRule(**payload.model_dump())
     db.add(rule)
     log_activity(db, "whatsapp", "rule_created", f"Created automation rule “{rule.name}”", user_id=user.id)
@@ -348,7 +376,7 @@ def create_rule(payload: WaRuleIn, user: User = Manage, db: Session = Depends(ge
 
 @router.put("/rules/{rule_id}", response_model=WaRuleOut)
 def update_rule(rule_id: int, payload: WaRuleIn, _: User = Manage, db: Session = Depends(get_db)) -> WaAutomationRule:
-    _validate_rule(payload)
+    _validate_rule(db, payload)
     rule = db.get(WaAutomationRule, rule_id)
     if rule is None:
         raise not_found("Rule")

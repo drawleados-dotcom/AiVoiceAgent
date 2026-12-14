@@ -12,6 +12,7 @@ import type {
   WaTemplate,
   WaTemplateInput,
 } from "@/types/whatsapp";
+import type { Call } from "@/types/voice";
 
 export const waApi = {
   status: () => api.get<WaStatus>("/whatsapp/status").then((r) => r.data),
@@ -24,6 +25,8 @@ export const waApi = {
     api.patch<WaConversation>(`/whatsapp/conversations/${id}`, patch).then((r) => r.data),
   conversationActivity: (id: number) =>
     api.get<ActivityItem[]>(`/whatsapp/conversations/${id}/activity`).then((r) => r.data),
+  /** Voice calls with this contact, matched by phone number. */
+  conversationCalls: (id: number) => api.get<Call[]>(`/whatsapp/conversations/${id}/calls`).then((r) => r.data),
   send: (body: { conversation_id?: number; contact_id?: number; body?: string; template_id?: number }) =>
     api.post<WaMessage>("/whatsapp/messages", body).then((r) => r.data),
 

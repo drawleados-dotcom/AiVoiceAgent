@@ -14,6 +14,12 @@ export interface VoiceSettings {
   record_calls: boolean;
   max_call_minutes: number;
   silence_timeout_seconds: number;
+  /** Added to 10-digit numbers when dialling and matching callers to WhatsApp contacts. */
+  default_country_code: string;
+  wa_followup_completed: boolean;
+  wa_completed_template_id: number | null;
+  wa_followup_missed: boolean;
+  wa_missed_template_id: number | null;
 }
 
 export interface WhatsAppSettings {

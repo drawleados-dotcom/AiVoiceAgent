@@ -167,16 +167,16 @@ def integrations(_: User = Depends(get_current_user), db: Session = Depends(get_
         wa_state, wa_detail = "configured", "Not verified yet"
     out.append(IntegrationStatus(id="whatsapp", label="WhatsApp Cloud API", state=wa_state, detail=wa_detail))
 
-    p = pipeline_status()
-    parts = [n for n, ok in (("STT", p.stt), ("TTS", p.tts), ("Telephony", p.telephony)) if ok]
-    out.append(
-        IntegrationStatus(
-            id="voice",
-            label="Voice pipeline",
-            state="configured" if p.ready else ("partial" if parts else "not_configured"),
-            detail=", ".join(parts) + " configured" if parts else "STT, TTS and telephony missing",
-        )
-    )
+    p = pipeline_status(db)
+    if p.ready:
+        voice_state, voice_detail = "configured", "Exotel and realtime AI voice ready"
+    elif p.telephony:
+        voice_state, voice_detail = "partial", "Exotel connected; AI voice needs GEMINI_API_KEY"
+    elif p.voice_ai:
+        voice_state, voice_detail = "partial", "Connect Exotel in Voice → Voice Settings"
+    else:
+        voice_state, voice_detail = "not_configured", "Exotel and AI voice not set up"
+    out.append(IntegrationStatus(id="voice", label="Voice calls", state=voice_state, detail=voice_detail))
 
     total = db.scalar(select(func.count(OsConnection.id))) or 0
     healthy = db.scalar(select(func.count(OsConnection.id)).where(OsConnection.status == "healthy")) or 0

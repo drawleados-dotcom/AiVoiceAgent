@@ -23,6 +23,11 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "record_calls": True,
         "max_call_minutes": 10,
         "silence_timeout_seconds": 8,
+        "default_country_code": "91",
+        "wa_followup_completed": False,
+        "wa_completed_template_id": None,
+        "wa_followup_missed": False,
+        "wa_missed_template_id": None,
     },
     "whatsapp": {
         "ai_reply_enabled": False,

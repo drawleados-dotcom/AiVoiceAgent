@@ -44,6 +44,12 @@ class CallRecord(Base, TimestampMixin):
     provider: Mapped[str | None] = mapped_column(String(40))
     provider_call_id: Mapped[str | None] = mapped_column(String(120), unique=True)
     summary: Mapped[str | None] = mapped_column(Text)
+    recording_url: Mapped[str | None] = mapped_column(String(500))
+    # Why the call failed or ended early, in plain words.
+    error: Mapped[str | None] = mapped_column(String(300))
+    # WhatsApp follow-up after the call: pending | sent | failed | skipped (None: not handled yet)
+    followup_status: Mapped[str | None] = mapped_column(String(20))
+    followup_detail: Mapped[str | None] = mapped_column(String(300))
 
     agent: Mapped[VoiceAgent | None] = relationship(back_populates="calls", lazy="joined")
     transcript: Mapped[list["CallTranscript"]] = relationship(
