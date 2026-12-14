@@ -1,7 +1,7 @@
 """The app theme (Settings -> Appearance): one app_settings record, key "app_theme".
 
-value = {"mode", "custom": {primary, background, surface, text, border}, "allow_user_choice"};
-the record's updated_by / updated_at columns say who saved it and when.
+value = {"mode", "custom": {primary, background, surface, text, border}}; every user sees this one theme.
+The record's updated_by / updated_at columns say who saved it and when.
 """
 
 import re
@@ -42,12 +42,11 @@ def _normalize(value: dict[str, Any] | None) -> dict[str, Any]:
             k: (custom[k].lower() if isinstance(custom.get(k), str) and HEX_RE.match(custom[k]) else DEFAULT_CUSTOM[k])
             for k in COLOUR_KEYS
         },
-        "allow_user_choice": value.get("allow_user_choice") is True,
     }
 
 
 def get_theme(db: Session) -> dict[str, Any]:
-    """The public setting. With no record: Default Theme, users may not choose."""
+    """The public setting. With no record: Default Theme."""
     row = _row(db)
     return _normalize(row.value if row else None)
 
@@ -77,10 +76,7 @@ def validate(payload: Any) -> dict[str, Any]:
         if not isinstance(value, str) or not HEX_RE.match(value):
             raise AppError(400, "invalid_theme", f"custom.{key} must be a hex colour like #1a2b3c (got {value!r}).")
         colours[key] = value.lower()
-    allow = payload.get("allow_user_choice", False)
-    if not isinstance(allow, bool):
-        raise AppError(400, "invalid_theme", "allow_user_choice must be true or false.")
-    return {"mode": mode, "custom": colours, "allow_user_choice": allow}
+    return {"mode": mode, "custom": colours}
 
 
 def save_theme(db: Session, value: dict[str, Any], user_id: int) -> None:

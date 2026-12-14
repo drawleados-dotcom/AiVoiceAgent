@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, Menu as MenuIcon } from "lucide-react";
-import { ThemeMenu } from "@/components/theme/ThemeMenu";
 import { Avatar } from "@/components/ui/Avatar";
 import { useClickOutside } from "@/hooks/useClickOutside";
 import { useInterval } from "@/hooks/useInterval";
@@ -145,7 +144,6 @@ export function Header({ showMenuButton }: { showMenuButton: boolean }) {
         </button>
       )}
       <h1 className={cn("min-w-0 flex-1 truncate text-[15px] font-semibold text-ink", !showMenuButton && "pl-1")}>{pageTitle(pathname)}</h1>
-      <ThemeMenu panelClassName={panel} />
       <NotificationMenu />
       <AccountChip />
     </header>

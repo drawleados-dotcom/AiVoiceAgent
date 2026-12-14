@@ -23,7 +23,6 @@ export interface CustomColors {
 export interface AppThemeSetting {
   mode: ThemeMode;
   custom: CustomColors;
-  allow_user_choice: boolean;
 }
 
 export const THEME_MODES: { id: ThemeMode; label: string }[] = [
@@ -58,7 +57,7 @@ export const THEME_PRESETS: { name: string; colors: CustomColors }[] = [
   { name: "Midnight", colors: { primary: "#38bdf8", background: "#0b1324", surface: "#131d33", text: "#e6edf7", border: "#26344f" } },
 ];
 
-export const DEFAULT_SETTING: AppThemeSetting = { mode: "default", custom: DEFAULT_CUSTOM, allow_user_choice: false };
+export const DEFAULT_SETTING: AppThemeSetting = { mode: "default", custom: DEFAULT_CUSTOM };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Colour maths
@@ -274,7 +273,6 @@ export function normalizeSetting(input: unknown): AppThemeSetting {
   return {
     mode: isMode(src.mode) ? src.mode : "default",
     custom: normalizeCustom(src.custom),
-    allow_user_choice: src.allow_user_choice === true,
   };
 }
 
@@ -285,7 +283,6 @@ const STYLE_ID = "aios-theme";
 const KEY_SETTING = "aios.theme.app";
 /** The last applied theme's CSS, re-applied by public/theme-boot.js before the app loads (no white flash). */
 const KEY_BOOT = "aios.theme.boot";
-const userKey = (userId: number) => `aios.theme.user.${userId}`;
 
 export const THEME_EVENT = "aios:theme";
 
@@ -337,25 +334,6 @@ export function applyTheme(mode: ThemeMode, custom: CustomColors) {
   write(KEY_BOOT, JSON.stringify({ mode, css: text, meta }));
 }
 
-/** The user's own pick, kept in this browser only. */
-export function getUserMode(userId: number | null | undefined): ThemeMode | null {
-  if (userId == null) return null;
-  const value = read(userKey(userId));
-  return isMode(value) ? value : null;
-}
-
-/** Saves the user's pick. Picking the app's own theme clears it, so later admin changes reach this user again. */
-export function setUserMode(userId: number, mode: ThemeMode) {
-  write(userKey(userId), mode === current.mode ? null : mode);
-  window.dispatchEvent(new Event(THEME_EVENT));
-}
-
-/** The user's pick when users may choose, otherwise the app's theme. */
-export function effectiveMode(setting: AppThemeSetting, userId: number | null | undefined): ThemeMode {
-  if (setting.allow_user_choice) return getUserMode(userId) ?? setting.mode;
-  return setting.mode;
-}
-
 /** Caches a new app setting and tells the app, so the screen changes without a refresh. */
 export function announceTheme(setting: unknown) {
   current = normalizeSetting(setting);
@@ -363,11 +341,12 @@ export function announceTheme(setting: unknown) {
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
-/** Calls back when the theme setting or the user's pick changes, here or in another tab. */
+/** Calls back when the theme setting changes, here or in another tab. */
 export function subscribeTheme(callback: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY_SETTING) current = loadCachedSetting();
-    if (e.key === KEY_SETTING || e.key?.startsWith("aios.theme.user.")) callback();
+    if (e.key !== KEY_SETTING) return;
+    current = loadCachedSetting();
+    callback();
   };
   window.addEventListener(THEME_EVENT, callback);
   window.addEventListener("storage", onStorage);

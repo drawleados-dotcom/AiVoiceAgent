@@ -4,7 +4,7 @@ import { ThemeSwatch } from "@/components/theme/ThemeSwatch";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
-import { Field, Input, Toggle } from "@/components/ui/Form";
+import { Field, Input } from "@/components/ui/Form";
 import { Page } from "@/components/ui/Page";
 import { useResource } from "@/hooks/useResource";
 import {
@@ -31,7 +31,6 @@ import { hasPermission } from "@/utils/permissions";
 interface Draft {
   mode: ThemeMode;
   custom: Record<keyof CustomColors, string>;
-  allow_user_choice: boolean;
 }
 
 const MODE_NOTES: Record<ThemeMode, string> = {
@@ -41,13 +40,12 @@ const MODE_NOTES: Record<ThemeMode, string> = {
 };
 
 function toDraft(s: AppThemeSetting): Draft {
-  return { mode: s.mode, custom: { ...s.custom }, allow_user_choice: s.allow_user_choice };
+  return { mode: s.mode, custom: { ...s.custom } };
 }
 
 function sameDraft(a: Draft, b: Draft): boolean {
   return (
     a.mode === b.mode &&
-    a.allow_user_choice === b.allow_user_choice &&
     CUSTOM_FIELDS.every(({ key }) => a.custom[key].trim().toLowerCase() === b.custom[key].trim().toLowerCase())
   );
 }
@@ -88,7 +86,7 @@ function AppearanceForm() {
     setSaving(true);
     try {
       const custom = Object.fromEntries(CUSTOM_FIELDS.map(({ key }) => [key, draft.custom[key].trim().toLowerCase()])) as unknown as CustomColors;
-      const result = await appThemeApi.save({ mode: draft.mode, custom, allow_user_choice: draft.allow_user_choice });
+      const result = await appThemeApi.save({ mode: draft.mode, custom });
       const d = toDraft(result);
       setSaved(d);
       setDraft(d);
@@ -194,17 +192,6 @@ function AppearanceForm() {
           {draft.mode !== "custom" && (
             <p className="text-xs text-muted">These colours are used when Multi Theme is selected.</p>
           )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardBody>
-          <Toggle
-            checked={draft.allow_user_choice}
-            onChange={(v) => setDraft({ ...draft, allow_user_choice: v })}
-            label="Allow users to change their own theme"
-            description="Shows a palette icon in the header. Each user's pick is saved in their own browser and changes only their screen."
-          />
         </CardBody>
       </Card>
 

@@ -30,7 +30,6 @@ class ThemeColours(BaseModel):
 class AppThemeOut(BaseModel):
     mode: Literal["default", "dark", "custom"]
     custom: ThemeColours
-    allow_user_choice: bool
 
 
 class AdminAppThemeOut(AppThemeOut):
@@ -53,7 +52,6 @@ def read_admin_app_theme(_: User = Manage, db: Session = Depends(get_db)) -> dic
 def update_app_theme(payload: Any = Body(...), user: User = Manage, db: Session = Depends(get_db)) -> dict[str, Any]:
     value = app_theme.validate(payload)
     app_theme.save_theme(db, value, user.id)
-    choice = "users may pick their own" if value["allow_user_choice"] else "users may not pick their own"
-    log_activity(db, "settings", "theme_updated", f"App theme set to {MODE_LABELS[value['mode']]}; {choice}.", user_id=user.id)
+    log_activity(db, "settings", "theme_updated", f"App theme set to {MODE_LABELS[value['mode']]}.", user_id=user.id)
     db.commit()
     return app_theme.get_admin_theme(db)
