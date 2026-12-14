@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { AtSign, Ban, CircleCheck, Copy, KeyRound, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { Ban, CircleCheck, Copy, KeyRound, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { EmailProviderIcon } from "@/components/auth/ProviderMarks";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
@@ -13,17 +14,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Page } from "@/components/ui/Page";
 import { Table, td, th } from "@/components/ui/Table";
 import { useResource } from "@/hooks/useResource";
-import {
-  USER_ID_HINT,
-  TemporaryPasswordField,
-  copyWithToast,
-  generateTemporaryPassword,
-  normalizeUserId,
-  temporaryPasswordProblem,
-  userIdProblem,
-} from "@/modules/account/shared";
+import { TemporaryPasswordField, copyWithToast, generateTemporaryPassword, temporaryPasswordProblem } from "@/modules/account/shared";
 import { ApiError, errorMessage } from "@/services/api";
-import { authApi } from "@/services/auth";
 import { usersAdminApi } from "@/services/users";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -34,124 +26,14 @@ import { hasPermission } from "@/utils/permissions";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ROLE_HINTS: Record<string, string> = {
-  super_admin: "Full access, including User ID management.",
-  admin: "All modules and settings. Cannot manage User IDs.",
+  super_admin: "Full access, including team accounts.",
+  admin: "All modules and settings. Cannot manage team accounts.",
   member: "AI Chat and Progress Tracker.",
 };
-
-/* ---------- Your User ID ---------- */
-
-function MyUserIdCard() {
-  const { user, setUser } = useAuthStore();
-  const [value, setValue] = useState(user?.username ?? "");
-  const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => setValue(user?.username ?? ""), [user?.username]);
-  if (!user) return null;
-
-  const normalized = normalizeUserId(value);
-  const unchanged = normalized === (user.username ?? "");
-
-  const save = async (next: string | null) => {
-    const errs: Record<string, string> = {};
-    const problem = next ? userIdProblem(next) : null;
-    if (problem) errs.username = problem;
-    if (user.has_password && !password) errs.password = "Enter your current password to confirm.";
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setBusy(true);
-    try {
-      setUser(await authApi.updateUsername(next, password || null));
-      setPassword("");
-      toast.success(next ? "User ID saved" : "User ID removed");
-    } catch (e) {
-      if (e instanceof ApiError && (e.code === "username_taken" || e.code === "invalid_username")) setErrors({ username: e.message });
-      else if (e instanceof ApiError && e.code === "invalid_current_password") setErrors({ password: e.message });
-      else toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!normalized) {
-      setErrors({ username: "Enter a User ID." });
-      return;
-    }
-    void save(normalized);
-  };
-
-  return (
-    <Card>
-      <CardHeader title="Your User ID" actions={user.username ? <Badge tone="success" dot>Set</Badge> : <Badge dot>Not set</Badge>} />
-      <CardBody className="flex flex-col gap-4">
-        <p className="text-sm text-muted">
-          A User ID is a short name you can sign in with instead of your email. Your email <span className="text-ink">{user.email}</span> keeps working
-          too.
-        </p>
-        {!user.has_password && (
-          <Notice tone="warning">You sign in with Google only. Set a password in Account → Password to sign in with your User ID.</Notice>
-        )}
-        <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          <Field label="User ID" error={errors.username} hint={USER_ID_HINT}>
-            {(id) => (
-              <div className="relative">
-                <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
-                <Input
-                  id={id}
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                  maxLength={32}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoComplete="off"
-                  placeholder="e.g. alex.kumar"
-                  aria-invalid={!!errors.username}
-                  className="pl-9 font-mono"
-                />
-              </div>
-            )}
-          </Field>
-          {user.has_password && (
-            <Field label="Current password" error={errors.password}>
-              {(id) => (
-                <Input
-                  id={id}
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  aria-invalid={!!errors.password}
-                />
-              )}
-            </Field>
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2">
-            {user.username && (
-              <Button variant="danger-ghost" disabled={busy} onClick={() => void save(null)}>
-                Remove User ID
-              </Button>
-            )}
-            <Button type="submit" variant="primary" loading={busy} disabled={unchanged}>
-              {user.username ? "Change User ID" : "Save User ID"}
-            </Button>
-          </div>
-        </form>
-      </CardBody>
-    </Card>
-  );
-}
-
-/* ---------- Team User IDs (Super Admin) ---------- */
 
 interface UserForm {
   name: string;
   email: string;
-  username: string;
   role: string;
   password: string;
 }
@@ -171,7 +53,7 @@ function UserModal({
   onClose: () => void;
   onSaved: (u: ManagedUser, tempPassword?: string) => void;
 }) {
-  const [form, setForm] = useState<UserForm>({ name: "", email: "", username: "", role: "member", password: "" });
+  const [form, setForm] = useState<UserForm>({ name: "", email: "", role: "member", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const isSelf = target?.id === selfId;
@@ -181,8 +63,8 @@ function UserModal({
     setErrors({});
     setForm(
       target
-        ? { name: target.name, email: target.email, username: target.username ?? "", role: target.role.name, password: "" }
-        : { name: "", email: "", username: "", role: "member", password: generateTemporaryPassword() },
+        ? { name: target.name, email: target.email, role: target.role.name, password: "" }
+        : { name: "", email: "", role: "member", password: generateTemporaryPassword() },
     );
   }, [open, target]);
 
@@ -196,27 +78,22 @@ function UserModal({
       const pw = temporaryPasswordProblem(form.password);
       if (pw) errs.password = pw;
     }
-    const uid = userIdProblem(form.username);
-    if (uid) errs.username = uid;
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
-    const username = normalizeUserId(form.username) || null;
     setBusy(true);
     try {
       if (target) {
         const saved = await usersAdminApi.update(target.id, {
           name: form.name.trim(),
-          username,
           ...(isSelf ? {} : { role: form.role }),
         });
-        toast.success("User ID updated");
+        toast.success("Account updated");
         onSaved(saved);
       } else {
         const saved = await usersAdminApi.create({
           name: form.name.trim(),
           email: form.email.trim(),
-          username,
           role: form.role,
           temporary_password: form.password,
         });
@@ -227,7 +104,6 @@ function UserModal({
       const code = e instanceof ApiError ? e.code : "";
       const msg = errorMessage(e);
       if (code === "email_taken") setErrors({ email: msg });
-      else if (code === "username_taken" || code === "invalid_username") setErrors({ username: msg });
       else if (code === "weak_password") setErrors({ password: msg });
       else toast.error(msg);
     } finally {
@@ -239,7 +115,7 @@ function UserModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={target ? `Edit ${target.name}` : "Create User ID"}
+      title={target ? `Edit ${target.name}` : "Add person"}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -264,23 +140,6 @@ function UserModal({
               onChange={(e) => set("email", e.target.value)}
               disabled={!!target}
               aria-invalid={!!errors.email}
-            />
-          )}
-        </Field>
-        <Field label="User ID" error={errors.username} hint="Optional. Lets them sign in without typing their email.">
-          {(id) => (
-            <Input
-              id={id}
-              value={form.username}
-              maxLength={32}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="e.g. alex.kumar"
-              onChange={(e) => set("username", e.target.value)}
-              aria-invalid={!!errors.username}
-              className="font-mono"
             />
           )}
         </Field>
@@ -360,16 +219,15 @@ function ResetPasswordModal({ target, onClose, onDone }: { target: ManagedUser |
   );
 }
 
-/** Shown once after creating a User ID or resetting a password, so the admin can pass it on. */
+/** Shown once after creating an account or resetting a password, so the admin can pass it on. */
 function CredentialsModal({ info, onClose }: { info: { user: ManagedUser; password: string; created: boolean } | null; onClose: () => void }) {
   if (!info) return null;
-  const signInId = info.user.username ?? info.user.email;
-  const text = `AIOS sign-in\nUser ID: ${signInId}\nTemporary password: ${info.password}\nYou'll be asked to choose a new password after signing in.`;
+  const text = `AIOS sign-in\nEmail: ${info.user.email}\nTemporary password: ${info.password}\nYou'll be asked to choose a new password after signing in.`;
   return (
     <Modal
       open
       onClose={onClose}
-      title={info.created ? "User ID created" : "Password reset"}
+      title={info.created ? "Account created" : "Password reset"}
       size="sm"
       footer={
         <>
@@ -385,10 +243,7 @@ function CredentialsModal({ info, onClose }: { info: { user: ManagedUser; passwo
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-[13px] font-medium text-ink">Sign in with</dt>
-            <dd className="mt-1 font-mono text-ink">
-              {signInId}
-              {info.user.username && <span className="ml-2 font-sans text-xs text-muted">or {info.user.email}</span>}
-            </dd>
+            <dd className="mt-1 text-ink">{info.user.email}</dd>
           </div>
           <div>
             <dt className="text-[13px] font-medium text-ink">Temporary password</dt>
@@ -407,10 +262,9 @@ function StatusBadge({ u }: { u: ManagedUser }) {
   return <Badge tone="success" dot>Active</Badge>;
 }
 
-function ManageUserIdsCard() {
+function TeamCard() {
   const me = useAuthStore((s) => s.user);
-  // Reloads when your own User ID changes in the card above.
-  const users = useResource(usersAdminApi.list, [me?.username]);
+  const users = useResource(usersAdminApi.list);
   const roles = useResource(usersAdminApi.roles);
   const [modal, setModal] = useState<{ open: boolean; target: ManagedUser | null }>({ open: false, target: null });
   const [resetting, setResetting] = useState<ManagedUser | null>(null);
@@ -431,15 +285,17 @@ function ManageUserIdsCard() {
   return (
     <Card>
       <CardHeader
-        title="Team User IDs"
+        title="Team"
         actions={
           <Button size="sm" variant="primary" icon={Plus} onClick={() => setModal({ open: true, target: null })} disabled={!roles.data}>
-            Create User ID
+            Add person
           </Button>
         }
       />
       <CardBody className="flex flex-col gap-3">
-        <p className="text-sm text-muted">Give people their own sign-in. Each person gets a temporary password and must change it the first time they sign in.</p>
+        <p className="text-sm text-muted">
+          Give people their own sign-in with their name and email. Each person gets a temporary password and must change it the first time they sign in.
+        </p>
         {users.loading && !users.data ? (
           <PageLoader className="min-h-24" />
         ) : users.error && !users.data ? (
@@ -447,11 +303,10 @@ function ManageUserIdsCard() {
         ) : !users.data?.length ? (
           <EmptyState icon={Users} title="No accounts" />
         ) : (
-          <Table minWidth={660}>
+          <Table minWidth={560}>
             <thead>
               <tr>
                 <th className={th}>Person</th>
-                <th className={th}>User ID</th>
                 <th className={th}>Status</th>
                 <th className={th}>Last sign-in</th>
                 <th className={`${th} w-12`} />
@@ -477,7 +332,6 @@ function ManageUserIdsCard() {
                         </div>
                       </div>
                     </td>
-                    <td className={`${td} font-mono text-xs`}>{u.username ?? <span className="font-sans text-muted">—</span>}</td>
                     <td className={td}>
                       <StatusBadge u={u} />
                     </td>
@@ -529,7 +383,7 @@ function ManageUserIdsCard() {
       <ConfirmDialog
         open={!!toggling}
         onClose={() => setToggling(null)}
-        title={toggling?.is_active ? "Disable User ID" : "Enable User ID"}
+        title={toggling?.is_active ? "Disable account" : "Enable account"}
         message={
           toggling?.is_active
             ? `${toggling?.name} will be signed out everywhere and won't be able to sign in until enabled again.`
@@ -540,13 +394,13 @@ function ManageUserIdsCard() {
         onConfirm={async () => {
           if (!toggling) return;
           upsert(await usersAdminApi.update(toggling.id, { is_active: !toggling.is_active }));
-          toast.success(toggling.is_active ? "User ID disabled" : "User ID enabled");
+          toast.success(toggling.is_active ? "Account disabled" : "Account enabled");
         }}
       />
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="Delete User ID"
+        title="Delete account"
         message={
           <>
             <span className="text-ink">{deleting?.name}</span>'s account will be deleted permanently, including their chats and notifications. Tasks and
@@ -559,21 +413,19 @@ function ManageUserIdsCard() {
           if (!deleting) return;
           await usersAdminApi.remove(deleting.id);
           users.setData((list) => list?.filter((x) => x.id !== deleting.id));
-          toast.success("User ID deleted");
+          toast.success("Account deleted");
         }}
       />
     </Card>
   );
 }
 
-export default function UserIdPage() {
+export default function TeamPage() {
   const user = useAuthStore((s) => s.user);
+  if (!hasPermission(user, "users.manage")) return <Navigate to="/account/profile" replace />;
   return (
     <Page className="flex max-w-5xl flex-col gap-4">
-      <div className="max-w-3xl">
-        <MyUserIdCard />
-      </div>
-      {hasPermission(user, "users.manage") && <ManageUserIdsCard />}
+      <TeamCard />
     </Page>
   );
 }

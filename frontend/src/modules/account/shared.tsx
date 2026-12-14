@@ -6,24 +6,6 @@ import { passwordProblem } from "@/pages/ChangePasswordPage";
 import { toast } from "@/stores/toastStore";
 import { copyText } from "@/utils/clipboard";
 
-/* ---------- User IDs ---------- */
-
-export const USER_ID_HINT = "3–32 characters: lowercase letters, numbers, dots, dashes or underscores. Starts with a letter.";
-
-const USER_ID_RE = /^[a-z][a-z0-9._-]{2,31}$/;
-
-export function normalizeUserId(raw: string): string {
-  return raw.trim().toLowerCase();
-}
-
-/** Mirrors the server rule. Empty is allowed (no User ID). */
-export function userIdProblem(raw: string): string | null {
-  const v = normalizeUserId(raw);
-  if (!v) return null;
-  if (!USER_ID_RE.test(v)) return USER_ID_HINT;
-  return null;
-}
-
 /* ---------- Devices ---------- */
 
 export function deviceLabel(ua: string | null) {

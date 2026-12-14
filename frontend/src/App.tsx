@@ -51,7 +51,7 @@ const SettingsNotifications = lazy(() => import("@/modules/settings/Notification
 const SettingsApplication = lazy(() => import("@/modules/settings/ApplicationSettings"));
 
 const AccountProfile = lazy(() => import("@/modules/account/ProfilePage"));
-const AccountUserId = lazy(() => import("@/modules/account/UserIdPage"));
+const AccountTeam = lazy(() => import("@/modules/account/TeamPage"));
 const AccountPassword = lazy(() => import("@/modules/account/PasswordPage"));
 const AccountSignIn = lazy(() => import("@/modules/account/SignInMethodsPage"));
 const AccountSessions = lazy(() => import("@/modules/account/SessionsPage"));
@@ -103,7 +103,7 @@ const SETTINGS_TABS = [
 
 const ACCOUNT_TABS = [
   { to: "/account/profile", label: "Profile" },
-  { to: "/account/user-id", label: "User ID" },
+  { to: "/account/team", label: "Team", permission: "users.manage" },
   { to: "/account/password", label: "Password" },
   { to: "/account/sign-in", label: "Sign-in Methods" },
   { to: "/account/sessions", label: "Sessions" },
@@ -183,7 +183,9 @@ export default function App() {
             <Route path="account" element={<ModuleLayout tabs={ACCOUNT_TABS} />}>
               <Route index element={<Navigate to="profile" replace />} />
               <Route path="profile" element={<AccountProfile />} />
-              <Route path="user-id" element={<AccountUserId />} />
+              <Route path="team" element={<AccountTeam />} />
+              {/* The User ID page became Team; keep old links working. */}
+              <Route path="user-id" element={<Navigate to="/account/team" replace />} />
               <Route path="password" element={<AccountPassword />} />
               <Route path="sign-in" element={<AccountSignIn />} />
               <Route path="sessions" element={<AccountSessions />} />

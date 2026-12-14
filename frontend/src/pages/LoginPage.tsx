@@ -8,7 +8,6 @@ import { errorMessage } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USER_ID_RE = /^[a-z][a-z0-9._-]{2,31}$/i;
 
 const REDIRECT_ERRORS: Record<string, string> = {
   google_csrf: "Google sign-in could not be verified. Try again.",
@@ -48,8 +47,8 @@ export default function LoginPage() {
     e.preventDefault();
     const next: typeof errors = {};
     const id = identifier.trim();
-    if (!id) next.identifier = "Enter your email or User ID.";
-    else if (id.includes("@") ? !EMAIL_RE.test(id) : !USER_ID_RE.test(id)) next.identifier = "Enter a valid email address or User ID.";
+    if (!id) next.identifier = "Enter your email.";
+    else if (!EMAIL_RE.test(id)) next.identifier = "Enter a valid email address.";
     if (!password) next.password = "Enter your password.";
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -84,11 +83,12 @@ export default function LoginPage() {
       )}
 
       <form className="mt-5 flex flex-col gap-4" onSubmit={submit} noValidate>
-        <Field label="Email or User ID" error={errors.identifier}>
+        <Field label="Email" error={errors.identifier}>
           {(id) => (
             <Input
               id={id}
-              type="text"
+              type="email"
+              inputMode="email"
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"

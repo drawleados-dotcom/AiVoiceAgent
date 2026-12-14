@@ -42,7 +42,7 @@ export default function SecurityActivityPage() {
       <Card>
         <CardHeader title="Account changes" />
         {!data.events.length ? (
-          <EmptyState icon={History} title="No changes yet" description="Password, email, User ID and sign-in method changes will appear here." className="py-8" />
+          <EmptyState icon={History} title="No changes yet" description="Password, email and sign-in method changes will appear here." className="py-8" />
         ) : (
           <ul className="divide-y divide-line">
             {data.events.map((e) => {

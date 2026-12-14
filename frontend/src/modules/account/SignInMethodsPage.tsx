@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AtSign, LogIn, Mail } from "lucide-react";
+import { LogIn, Mail } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { EmailProviderIcon, GoogleMark } from "@/components/auth/ProviderMarks";
 import { Badge, ConfiguredBadge } from "@/components/ui/Badge";
@@ -81,17 +81,6 @@ function MethodsCard() {
                 </Link>
               )
             )
-          }
-        />
-        <MethodRow
-          icon={<AtSign className={iconClass} strokeWidth={1.8} />}
-          title="User ID and password"
-          detail={user.username ? <span className="font-mono">{user.username}</span> : "No User ID yet"}
-          status={<ConfiguredBadge ok={!!user.username && pw} okLabel="On" noLabel="Off" />}
-          action={
-            <Link to="/account/user-id" className={linkClass}>
-              {user.username ? "Change" : "Set up"}
-            </Link>
           }
         />
         <MethodRow

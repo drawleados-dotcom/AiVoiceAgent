@@ -8,6 +8,7 @@ import { DesktopSidebar, NavDrawer, TabletRail } from "@/layouts/Sidebar";
 import { useAppSettings } from "@/stores/appSettingsStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useUiStore } from "@/stores/uiStore";
+import { hasPermission } from "@/utils/permissions";
 
 const REFRESH_AFTER_MS = 5 * 60_000;
 
@@ -63,9 +64,11 @@ export function AppLayout() {
 
 /** Module shell: section tabs + scrollable content. */
 export function ModuleLayout({ tabs }: { tabs: SectionTab[] }) {
+  const user = useAuthStore((s) => s.user);
+  const visible = tabs.filter((t) => !t.permission || hasPermission(user, t.permission));
   return (
     <div className="flex h-full flex-col">
-      <SectionTabs tabs={tabs} />
+      <SectionTabs tabs={visible} />
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <Suspense fallback={<PageLoader />}>
           <Outlet />

@@ -4,6 +4,8 @@ import { cn } from "@/utils/cn";
 export interface SectionTab {
   to: string;
   label: string;
+  /** Hide the tab from users without this permission. */
+  permission?: string;
 }
 
 /** Module sub-navigation. Same 4px tab shape as the sidebar; scrolls horizontally on small screens. */

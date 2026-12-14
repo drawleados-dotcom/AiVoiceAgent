@@ -13,7 +13,7 @@ import type {
 export const authApi = {
   providers: () => api.get<AuthProviders>("/auth/providers").then((r) => r.data),
   me: () => api.get<AuthPayload>("/auth/me", { skipAuthHandler: true }).then((r) => r.data),
-  /** `identifier` is an email address or a User ID. */
+  /** `identifier` is the account's email address. */
   login: (identifier: string, password: string) =>
     api.post<AuthPayload>("/auth/login", { identifier, password }, { skipAuthHandler: true }).then((r) => r.data),
   google: (credential: string) =>
@@ -23,8 +23,6 @@ export const authApi = {
   changePassword: (current_password: string | null, new_password: string) =>
     api.post<AuthPayload>("/auth/change-password", { current_password, new_password }).then((r) => r.data),
   updateProfile: (name: string) => api.put<User>("/auth/profile", { name }).then((r) => r.data),
-  updateUsername: (username: string | null, current_password: string | null) =>
-    api.put<User>("/auth/username", { username, current_password }).then((r) => r.data),
   /** No `email`: verify the current address. Another address: change to it once verified. */
   sendEmailCode: (email: string | null, current_password: string | null) =>
     api.post<EmailCodeInfo>("/auth/email/send-code", { email, current_password }).then((r) => r.data),

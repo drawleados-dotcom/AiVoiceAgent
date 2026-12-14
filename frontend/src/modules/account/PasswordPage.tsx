@@ -28,7 +28,7 @@ function PasswordStatus() {
               ? user.password_changed_at
                 ? <span title={formatDateTime(user.password_changed_at)}>Last changed {relativeTime(user.password_changed_at)}</span>
                 : "Last change not recorded"
-              : "You sign in with Google only. Set a password to also sign in with your email or User ID."}
+              : "You sign in with Google only. Set a password to also sign in with your email."}
           </div>
         </div>
         <Badge tone={user.has_password ? "success" : "warning"} dot>
@@ -81,7 +81,7 @@ function PasswordForm() {
       <CardHeader title={user?.has_password ? "Change password" : "Set a password"} />
       <CardBody>
         <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          <input type="text" autoComplete="username" value={user?.username ?? user?.email ?? ""} readOnly hidden />
+          <input type="text" autoComplete="username" value={user?.email ?? ""} readOnly hidden />
           {user?.has_password && (
             <Field label="Current password" error={errors.current} className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
               {(id) => <Input id={id} type={type} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
@@ -113,7 +113,7 @@ export default function PasswordPage() {
       <PasswordStatus />
       <PasswordForm />
       <p className="px-1 text-xs text-muted">
-        Changing your password signs out every other device. Forgot it? Ask a Super Admin to issue a temporary password from Account → User ID.
+        Changing your password signs out every other device. Forgot it? Ask a Super Admin to issue a temporary password from Account → Team.
       </p>
     </Page>
   );

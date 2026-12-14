@@ -1,7 +1,7 @@
 import { api } from "@/services/api";
 import type { ManagedUser, ManagedUserCreate, ManagedUserUpdate, Role } from "@/types/auth";
 
-/** User ID management (requires `users.manage`). */
+/** Team account management (requires `users.manage`). */
 export const usersAdminApi = {
   roles: () => api.get<Role[]>("/admin/roles").then((r) => r.data),
   list: () => api.get<ManagedUser[]>("/admin/users").then((r) => r.data),

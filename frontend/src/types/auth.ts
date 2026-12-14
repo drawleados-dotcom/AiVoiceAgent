@@ -95,7 +95,7 @@ export interface SecurityActivity {
   events: AccountEvent[];
 }
 
-/** An account as seen in User ID management (Super Admin). */
+/** An account as seen in Account → Team (Super Admin). */
 export interface ManagedUser {
   id: number;
   email: string;
@@ -115,14 +115,12 @@ export interface ManagedUser {
 export interface ManagedUserCreate {
   email: string;
   name: string;
-  username: string | null;
   role: string;
   temporary_password: string;
 }
 
 export type ManagedUserUpdate = Partial<{
   name: string;
-  username: string | null;
   role: string;
   is_active: boolean;
 }>;

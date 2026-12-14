@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { EmailProviderIcon } from "@/components/auth/ProviderMarks";
 import { Avatar } from "@/components/ui/Avatar";
@@ -53,10 +53,7 @@ export default function ProfilePage() {
               <div className="truncate text-sm font-semibold">{user.name}</div>
               <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
                 {user.email_verified_at && <EmailProviderIcon email={user.email} googleEmail={user.google_email} className="h-3.5 w-3.5" />}
-                <span className="truncate">
-                  {user.email}
-                  {user.username && <> · {user.username}</>}
-                </span>
+                <span className="truncate">{user.email}</span>
               </div>
             </div>
           </div>
@@ -65,16 +62,7 @@ export default function ProfilePage() {
               {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />}
             </Field>
           </div>
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-[13px] font-medium text-ink">User ID</dt>
-              <dd className="mt-1.5 flex items-center gap-2">
-                {user.username ? <span className="font-mono text-ink">{user.username}</span> : <span className="text-muted">Not set</span>}
-                <Link to="/account/user-id" className="text-[13px] font-medium text-accent hover:text-accent-hover">
-                  {user.username ? "Change" : "Set up"}
-                </Link>
-              </dd>
-            </div>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-[13px] font-medium text-ink">Last sign-in</dt>
               <dd className="mt-1.5 text-muted">{formatDateTime(user.last_login_at)}</dd>

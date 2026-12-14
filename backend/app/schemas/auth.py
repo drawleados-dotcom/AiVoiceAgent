@@ -72,7 +72,7 @@ class AuthResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    # Email address or User ID. "email" is still accepted for older clients.
+    # The account's email address. "email" is still accepted as the field name for older clients.
     identifier: str = Field(min_length=1, max_length=255, validation_alias=AliasChoices("identifier", "email"))
     password: str = Field(min_length=1, max_length=256)
 

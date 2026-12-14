@@ -18,7 +18,7 @@ from app.auth.sessions import (
 )
 from app.core.config import settings
 from app.core.errors import AppError, not_found
-from app.core.security import hash_password, normalize_username, validate_password_strength, verify_password
+from app.core.security import hash_password, validate_password_strength, verify_password
 from app.database.base import utcnow
 from app.database.session import get_db
 from app.models.system import ActivityLog
@@ -48,7 +48,7 @@ from app.services.email_verification import RESEND_AFTER, check_code, email_in_u
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-_INVALID_LOGIN = "Incorrect email, User ID or password."
+_INVALID_LOGIN = "Incorrect email or password."
 
 
 @router.get("/providers", response_model=AuthProvidersOut)
@@ -72,11 +72,8 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     key = f"{client_ip(request)}|{identifier}"
     rate_limit.check(key)
 
-    # User IDs cannot contain "@", so the two lookups never overlap.
-    if "@" in identifier:
-        user = db.scalar(select(User).where(User.email == identifier))
-    else:
-        user = db.scalar(select(User).where(User.username == normalize_username(identifier)))
+    # Accounts sign in with their email; User IDs are no longer used.
+    user = db.scalar(select(User).where(User.email == identifier))
     if user is None or not user.is_active or not verify_password(payload.password, user.password_hash if user else None):
         rate_limit.record_failure(key)
         raise AppError(401, "invalid_credentials", _INVALID_LOGIN)
