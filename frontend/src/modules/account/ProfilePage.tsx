@@ -98,6 +98,7 @@ export default function ProfilePage() {
             variant="danger-ghost"
             icon={LogOut}
             onClick={async () => {
+              if (!window.confirm("Sign out of this device?")) return;
               await logout();
               navigate("/login", { replace: true });
             }}
