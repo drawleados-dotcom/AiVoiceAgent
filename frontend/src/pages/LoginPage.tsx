@@ -1,14 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
-import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { Field, Input } from "@/components/ui/Form";
 import { errorMessage } from "@/services/api";
-import { authApi } from "@/services/auth";
 import { useAuthStore } from "@/stores/authStore";
-import type { AuthProviders } from "@/types/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USER_ID_RE = /^[a-z][a-z0-9._-]{2,31}$/i;
@@ -37,23 +34,15 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
-  const { login, loginWithGoogle, sessionExpired } = useAuthStore();
+  const { login, sessionExpired } = useAuthStore();
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/";
 
-  const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(REDIRECT_ERRORS[params.get("error") ?? ""] ?? null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    authApi
-      .providers()
-      .then(setProviders)
-      .catch((e) => setFormError(errorMessage(e)));
-  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -75,16 +64,6 @@ export default function LoginPage() {
       setPassword("");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const onGoogle = async (credential: string) => {
-    setFormError(null);
-    try {
-      await loginWithGoogle(credential);
-      navigate(from, { replace: true });
-    } catch (err) {
-      setFormError(errorMessage(err));
     }
   };
 
@@ -148,14 +127,6 @@ export default function LoginPage() {
           Sign in
         </Button>
       </form>
-
-      <div className="my-5 flex items-center gap-3 text-xs text-subtle">
-        <span className="h-px flex-1 bg-line" />
-        or
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <GoogleSignIn config={providers?.google} onCredential={onGoogle} />
     </AuthCard>
   );
 }
