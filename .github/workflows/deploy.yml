@@ -47,6 +47,7 @@ jobs:
         run: |
           pip install --disable-pip-version-check -r requirements.txt
           python -m compileall -q app migrations
+          python -m unittest discover -s tests -v
           alembic upgrade head
           python -c "from app.main import app; print('Backend loads:', app.title, app.version)"
 

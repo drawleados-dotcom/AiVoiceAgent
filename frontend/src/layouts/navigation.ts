@@ -22,6 +22,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { to: "/chat", label: "AI Chat", icon: MessageSquare, permissions: ["chat.use"] },
   { to: "/voice", label: "Voice Agent", icon: AudioLines, permissions: ["voice.manage"] },
+  { to: "/new-voice", label: "New Voice Agent", icon: AudioLines, permissions: ["voice.manage"] },
   { to: "/whatsapp", label: "WhatsApp Assistant", icon: MessageCircle, permissions: ["whatsapp.manage"] },
   { to: "/os", label: "OS Manager", icon: Server, permissions: ["os.manage", "os.approve"] },
   { to: "/tracker", label: "Progress Tracker", icon: ListChecks, permissions: ["tracker.manage"] },

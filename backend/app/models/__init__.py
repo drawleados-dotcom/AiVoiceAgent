@@ -4,6 +4,7 @@ from app.models.system import ActivityLog, AppSetting, Notification
 from app.models.tracker import Project, Subtask, Task
 from app.models.user import EmailVerification, Role, User, UserSession
 from app.models.voice import CallRecord, CallTranscript, VoiceAgent
+from app.models.new_voice import NewVoiceAgent, NewVoiceDocument, NewVoiceRun, NewVoiceMemory
 from app.models.whatsapp import WaAutomationRule, WaContact, WaConversation, WaMessage, WaTemplate
 
 __all__ = [
@@ -15,6 +16,10 @@ __all__ = [
     "Conversation",
     "EmailVerification",
     "Notification",
+    "NewVoiceAgent",
+    "NewVoiceDocument",
+    "NewVoiceRun",
+    "NewVoiceMemory",
     "OsActionLog",
     "OsActionRequest",
     "OsConnection",

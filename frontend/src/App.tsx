@@ -16,6 +16,7 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 const ChatPage = lazy(() => import("@/modules/chat/ChatPage"));
 
 const VoiceOverview = lazy(() => import("@/modules/voice/VoiceOverview"));
+const NewVoiceAgentBuilder = lazy(() => import("@/modules/new-voice/AgentBuilder"));
 const VoiceAgents = lazy(() => import("@/modules/voice/VoiceAgents"));
 const CallHistory = lazy(() => import("@/modules/voice/CallHistory"));
 const CallTranscripts = lazy(() => import("@/modules/voice/CallTranscripts"));
@@ -131,6 +132,7 @@ export default function App() {
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<Navigate to="/chat" replace />} />
             <Route path="chat/:conversationId?" element={<ChatPage />} />
+            <Route path="new-voice" element={<NewVoiceAgentBuilder />} />
 
             <Route path="voice" element={<ModuleLayout tabs={VOICE_TABS} />}>
               <Route index element={<Navigate to="overview" replace />} />

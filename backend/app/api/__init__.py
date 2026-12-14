@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api import appearance, auth, chat, notifications, os_manager, settings, system, tracker, users, voice, whatsapp
+from app.api import new_voice
 
 api_router = APIRouter()
 api_router.include_router(system.router)
@@ -14,3 +15,4 @@ api_router.include_router(tracker.router)
 api_router.include_router(settings.router)
 api_router.include_router(notifications.router)
 api_router.include_router(appearance.router)
+api_router.include_router(new_voice.router)
