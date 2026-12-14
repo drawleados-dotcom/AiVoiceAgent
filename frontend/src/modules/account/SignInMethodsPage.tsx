@@ -14,6 +14,7 @@ import { errorMessage } from "@/services/api";
 import { authApi } from "@/services/auth";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
+import type { AuthProviders } from "@/types/auth";
 
 const iconClass = "h-4 w-4 shrink-0 text-muted";
 
@@ -45,7 +46,7 @@ function MethodRow({
 
 const linkClass = "text-[13px] font-medium text-accent hover:text-accent-hover";
 
-function MethodsCard() {
+function MethodsCard({ showGoogle }: { showGoogle: boolean }) {
   const user = useAuthStore((s) => s.user);
   if (!user) return null;
   const pw = user.has_password;
@@ -83,20 +84,21 @@ function MethodsCard() {
             )
           }
         />
-        <MethodRow
-          icon={user.google_linked ? <GoogleMark className="h-4 w-4" /> : <LogIn className={iconClass} strokeWidth={1.8} />}
-          title="Google"
-          detail={user.google_linked ? user.google_email : "Not linked"}
-          status={<ConfiguredBadge ok={user.google_linked} okLabel="On" noLabel="Off" />}
-        />
+        {showGoogle && (
+          <MethodRow
+            icon={user.google_linked ? <GoogleMark className="h-4 w-4" /> : <LogIn className={iconClass} strokeWidth={1.8} />}
+            title="Google"
+            detail={user.google_linked ? user.google_email : "Not linked"}
+            status={<ConfiguredBadge ok={user.google_linked} okLabel="On" noLabel="Off" />}
+          />
+        )}
       </ul>
     </Card>
   );
 }
 
-function GoogleCard() {
+function GoogleCard({ google }: { google: AuthProviders["google"] | undefined }) {
   const { user, setUser } = useAuthStore();
-  const providers = useResource(authApi.providers);
   const [busy, setBusy] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   if (!user) return null;
@@ -124,12 +126,10 @@ function GoogleCard() {
               Unlink
             </Button>
           </div>
-        ) : providers.loading && !providers.data ? (
-          <PageLoader className="min-h-12" />
         ) : (
           <div className="max-w-sm">
-            {busy ? <PageLoader className="min-h-10" /> : <GoogleSignIn config={providers.data?.google} onCredential={(c) => void link(c)} text="signin_with" />}
-            {providers.data?.google.enabled && <p className="mt-2 text-xs text-muted">Use the Google account for {user.email}.</p>}
+            {busy ? <PageLoader className="min-h-10" /> : <GoogleSignIn config={google} onCredential={(c) => void link(c)} text="signin_with" />}
+            <p className="mt-2 text-xs text-muted">Use the Google account for {user.email}.</p>
           </div>
         )}
         {user.google_linked && !user.has_password && (
@@ -155,10 +155,15 @@ function GoogleCard() {
 }
 
 export default function SignInMethodsPage() {
+  const user = useAuthStore((s) => s.user);
+  const providers = useResource(authApi.providers);
+  // Google is offered only when the server has a Google Client ID. An account that is
+  // already linked still sees it, so it can be unlinked.
+  const showGoogle = !!providers.data?.google.enabled || !!user?.google_linked;
   return (
     <Page className="flex max-w-3xl flex-col gap-4">
-      <MethodsCard />
-      <GoogleCard />
+      <MethodsCard showGoogle={showGoogle} />
+      {showGoogle && <GoogleCard google={providers.data?.google} />}
     </Page>
   );
 }
