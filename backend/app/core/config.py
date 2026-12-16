@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    app_name: str = "AIOS"
+    app_name: str = "Ai Voice Vision"
     app_env: Literal["development", "production"] = "development"
     app_version: str = "0.1.0"
     secret_key: str = ""

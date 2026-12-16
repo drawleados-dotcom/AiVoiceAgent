@@ -222,7 +222,7 @@ function ResetPasswordModal({ target, onClose, onDone }: { target: ManagedUser |
 /** Shown once after creating an account or resetting a password, so the admin can pass it on. */
 function CredentialsModal({ info, onClose }: { info: { user: ManagedUser; password: string; created: boolean } | null; onClose: () => void }) {
   if (!info) return null;
-  const text = `AIOS sign-in\nEmail: ${info.user.email}\nTemporary password: ${info.password}\nYou'll be asked to choose a new password after signing in.`;
+  const text = `Ai Voice Vision sign-in\nEmail: ${info.user.email}\nTemporary password: ${info.password}\nYou'll be asked to choose a new password after signing in.`;
   return (
     <Modal
       open

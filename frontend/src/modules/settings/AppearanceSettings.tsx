@@ -218,7 +218,7 @@ function ThemePreview({ custom }: { custom: CustomColors }) {
         className="overflow-hidden rounded-lg border border-line bg-page text-ink"
       >
         <div className="flex h-11 items-center justify-between border-b border-line bg-white px-3">
-          <span className="text-[13px] font-semibold text-ink">AIOS</span>
+          <span className="text-[13px] font-semibold text-ink">Ai Voice Vision</span>
           <span className="flex h-7 items-center rounded-full bg-accent-soft px-3 text-xs font-semibold text-accent-hover">Admin</span>
         </div>
         <div className="flex gap-1 border-b border-line bg-white px-2 py-1.5">

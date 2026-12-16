@@ -108,7 +108,7 @@ export default function VoiceSettingsPage() {
           <CardHeader title="WhatsApp follow-up" />
           <CardBody className="flex flex-col gap-4">
             <p className="text-sm text-muted">
-              After a call, AIOS can message the customer on WhatsApp. Inside WhatsApp's 24-hour window it sends a short AI-written message; outside it,
+              After a call, Ai Voice Vision can message the customer on WhatsApp. Inside WhatsApp's 24-hour window it sends a short AI-written message; outside it,
               the approved template you choose.
             </p>
             {!canWhatsApp && <Notice>You need WhatsApp access to choose templates.</Notice>}

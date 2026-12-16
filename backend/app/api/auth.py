@@ -90,7 +90,7 @@ def _google_user(db: Session, identity: GoogleIdentity) -> User:
         # Only pre-authorized accounts may sign in; Google sign-in never creates users.
         user = db.scalar(select(User).where(User.email == identity.email))
         if user is None or (user.google_sub and user.google_sub != identity.sub):
-            raise AppError(403, "google_not_authorized", "This Google account is not authorized for AIOS.")
+            raise AppError(403, "google_not_authorized", "This Google account is not authorized for Ai Voice Vision.")
         user.google_sub = identity.sub
         user.google_email = identity.email
     if not user.is_active:
@@ -372,7 +372,7 @@ def link_google(
     user = sess.user
     identity = verify_google_credential(payload.credential)
     if identity.email != user.email:
-        raise AppError(400, "google_email_mismatch", "The Google account email must match your AIOS email.")
+        raise AppError(400, "google_email_mismatch", "The Google account email must match your Ai Voice Vision email.")
     existing = db.scalar(select(User).where(User.google_sub == identity.sub, User.id != user.id))
     if existing is not None:
         raise AppError(409, "google_already_linked", "This Google account is linked to another user.")

@@ -55,7 +55,7 @@ interface ErrorBody {
 
 export function toApiError(status: number, body: ErrorBody | null | undefined): ApiError {
   const err = body?.error;
-  if (status === 0) return new ApiError("Cannot reach the AIOS server. Check that the backend is running.", 0, "network_error");
+  if (status === 0) return new ApiError("Cannot reach the Ai Voice Vision server. Check that the backend is running.", 0, "network_error");
   return new ApiError(err?.message ?? `Request failed (${status}).`, status, err?.code ?? "error", err?.fields);
 }
 

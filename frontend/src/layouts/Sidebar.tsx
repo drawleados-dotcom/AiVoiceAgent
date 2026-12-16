@@ -9,8 +9,11 @@ import { cn } from "@/utils/cn";
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div className="flex min-w-0 items-center">
-      <span className={cn("truncate font-semibold tracking-tight text-ink", collapsed ? "text-[13px]" : "text-[15px]")}>
-        AIOS
+      <span
+        title={collapsed ? "Ai Voice Vision" : undefined}
+        className={cn("truncate font-semibold tracking-tight text-ink", collapsed ? "text-[13px]" : "text-[15px]")}
+      >
+        {collapsed ? "AIV" : "Ai Voice Vision"}
       </span>
     </div>
   );

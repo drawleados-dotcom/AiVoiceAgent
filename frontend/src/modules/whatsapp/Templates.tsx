@@ -161,7 +161,7 @@ export default function Templates() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete template"
-        message={<>“{deleting?.name}” will be removed from AIOS. It is not deleted from Meta.</>}
+        message={<>“{deleting?.name}” will be removed from Ai Voice Vision. It is not deleted from Meta.</>}
         confirmLabel="Delete"
         onConfirm={async () => {
           if (!deleting) return;

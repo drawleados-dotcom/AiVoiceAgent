@@ -238,7 +238,7 @@ export function TelephonyCard() {
             value={current.stream_url}
             hint="Exotel → App Bazaar → your flow → Voicebot applet → URL. Add a Hangup applet after it. Keep this URL private."
           />
-          <CopyField label="Status callback URL" value={current.status_callback_url} hint="AIOS sends it with every outgoing call; nothing to paste." />
+          <CopyField label="Status callback URL" value={current.status_callback_url} hint="Ai Voice Vision sends it with every outgoing call; nothing to paste." />
           <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
             <li>Incoming calls: on the ExoPhone, use a flow with the Voicebot applet set to the stream URL above.</li>
             <li>The agent whose Incoming number matches the ExoPhone answers; with none, the first agent with incoming calls on.</li>
@@ -271,7 +271,7 @@ export function TelephonyCard() {
           toast.success("Exotel connection removed");
         }}
         title="Remove the Exotel connection?"
-        message={current.env_configured ? "AIOS will go back to the Exotel settings in the server's .env file." : "Voice agents won't be able to make or answer calls until Exotel is connected again."}
+        message={current.env_configured ? "Ai Voice Vision will go back to the Exotel settings in the server's .env file." : "Voice agents won't be able to make or answer calls until Exotel is connected again."}
         confirmLabel="Remove"
       />
     </>

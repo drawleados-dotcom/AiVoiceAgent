@@ -11,7 +11,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const REDIRECT_ERRORS: Record<string, string> = {
   google_csrf: "Google sign-in could not be verified. Try again.",
-  google_not_authorized: "This Google account is not authorized for AIOS.",
+  google_not_authorized: "This Google account is not authorized for Ai Voice Vision.",
   google_token_invalid: "Google sign-in could not be verified.",
   google_email_unverified: "Your Google email address is not verified.",
   account_disabled: "This account is disabled.",
@@ -69,7 +69,7 @@ export default function LoginPage() {
   return (
     <AuthCard>
       <h1 className="text-lg font-semibold text-ink">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Use your AIOS account.</p>
+      <p className="mt-1 text-sm text-muted">Use your Ai Voice Vision account.</p>
 
       {sessionExpired && !formError && (
         <Notice tone="warning" className="mt-4">

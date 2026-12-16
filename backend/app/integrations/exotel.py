@@ -1,6 +1,6 @@
 """Exotel Voice API client (v1). Credentials stay on the server.
 
-Outgoing calls connect the customer either straight to the AIOS voice stream
+Outgoing calls connect the customer either straight to the Ai Voice Vision voice stream
 (Connect Voice AI: StreamUrl) or to an Exotel flow that holds a Voicebot applet
 pointing at the same stream (Url = the flow). Incoming calls reach the stream
 through a flow on the ExoPhone.

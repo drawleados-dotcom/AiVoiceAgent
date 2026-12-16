@@ -74,7 +74,7 @@ function collectOptions(children: ReactNode, out: Option[] = []): Option[] {
   return out;
 }
 
-/** Themed replacement for the native `<select>`: same `value`/`onChange`/`<option>` API, AIOS-styled popup. */
+/** Themed replacement for the native `<select>`: same `value`/`onChange`/`<option>` API, Ai Voice Vision-styled popup. */
 export function Select({
   value,
   onChange,

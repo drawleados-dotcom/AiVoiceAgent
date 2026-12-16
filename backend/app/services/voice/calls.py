@@ -192,7 +192,7 @@ def _pick_inbound_agent(db: Session, to_number: str, agent_param: str) -> VoiceA
 
 
 def _find_outbound(db: Session, call_sid: str, numbers: list[str], custom: dict[str, str]) -> CallRecord | None:
-    # ?call=<id> is on the StreamUrl AIOS gave Exotel for this outgoing call.
+    # ?call=<id> is on the StreamUrl Ai Voice Vision gave Exotel for this outgoing call.
     cid = custom.get("call", "")
     if cid.isdigit():
         call = db.get(CallRecord, int(cid))

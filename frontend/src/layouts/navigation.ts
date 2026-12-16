@@ -36,5 +36,5 @@ export function visibleNavItems(user: User | null): NavItem[] {
 
 export function pageTitle(pathname: string): string {
   const item = NAV_ITEMS.find((n) => pathname === n.to || pathname.startsWith(`${n.to}/`));
-  return item?.label ?? "AIOS";
+  return item?.label ?? "Ai Voice Vision";
 }

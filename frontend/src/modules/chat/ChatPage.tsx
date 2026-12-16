@@ -381,7 +381,7 @@ export default function ChatPage() {
         ) : (
           <Composer
             disabled={!configured}
-            placeholder={configured ? "Message AIOS" : "AI provider not configured"}
+            placeholder={configured ? "Message Ai Voice Vision" : "AI provider not configured"}
             streaming={streaming}
             onSend={(text, attachments) => send(text, attachments)}
             onStop={stop}

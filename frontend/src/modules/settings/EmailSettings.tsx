@@ -111,7 +111,7 @@ export default function EmailSettings() {
     if (!form.host.trim()) errs.host = "Enter the SMTP server.";
     else if (!/^[A-Za-z0-9._:-]+$/.test(form.host.trim())) errs.host = "Enter a server name such as smtp.gmail.com.";
     if (!Number.isInteger(port) || port < 1 || port > 65535) errs.port = "Enter a port from 1 to 65535.";
-    if (!EMAIL_RE.test(form.from_address)) errs.from_address = "Enter an address, e.g. AIOS <you@gmail.com>.";
+    if (!EMAIL_RE.test(form.from_address)) errs.from_address = "Enter an address, e.g. Ai Voice Vision <you@gmail.com>.";
     if (form.username.trim() && !form.password && !current.has_password) errs.password = "Enter the password for this account.";
     setErrors(errs);
     if (Object.keys(errs).length) return null;
@@ -195,7 +195,7 @@ export default function EmailSettings() {
         <CardHeader title="Email (SMTP)" actions={status} />
         <CardBody className="flex flex-col gap-4">
           <p className="text-sm text-muted">
-            AIOS sends email verification codes through this account. Test it before you save.
+            Ai Voice Vision sends email verification codes through this account. Test it before you save.
           </p>
           {current.source === "none" && (
             <Notice tone="warning">Email isn't set up, so verification codes can't be sent yet.</Notice>
@@ -264,7 +264,7 @@ export default function EmailSettings() {
                   value={form.username}
                   onChange={(e) => patch({ username: e.target.value })}
                   onBlur={() => {
-                    if (!form.from_address.trim() && EMAIL_RE.test(form.username)) patch({ from_address: `AIOS <${form.username.trim()}>` });
+                    if (!form.from_address.trim() && EMAIL_RE.test(form.username)) patch({ from_address: `Ai Voice Vision <${form.username.trim()}>` });
                   }}
                   placeholder="you@gmail.com"
                   maxLength={254}
@@ -309,7 +309,7 @@ export default function EmailSettings() {
                   id={id}
                   value={form.from_address}
                   onChange={(e) => patch({ from_address: e.target.value })}
-                  placeholder="AIOS <you@gmail.com>"
+                  placeholder="Ai Voice Vision <you@gmail.com>"
                   maxLength={320}
                   autoComplete="off"
                   spellCheck={false}
@@ -363,8 +363,8 @@ export default function EmailSettings() {
         title="Remove email settings?"
         message={
           current.env_configured
-            ? "AIOS will go back to the SMTP settings in the server's .env file."
-            : "AIOS won't be able to send verification codes until email is set up again."
+            ? "Ai Voice Vision will go back to the SMTP settings in the server's .env file."
+            : "Ai Voice Vision won't be able to send verification codes until email is set up again."
         }
         confirmLabel="Remove"
       />

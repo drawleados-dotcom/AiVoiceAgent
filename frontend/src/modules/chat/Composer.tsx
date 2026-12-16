@@ -228,8 +228,8 @@ export function Composer({ disabled, placeholder, streaming, onSend, onStop, foc
                   onVoice();
                 }}
                 className="mr-1.5 flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
-                aria-label="Talk to AIOS"
-                title="Talk to AIOS: it answers out loud"
+                aria-label="Talk to Ai Voice Vision"
+                title="Talk to Ai Voice Vision: it answers out loud"
               >
                 <AudioLines className="h-4 w-4 text-accent" strokeWidth={2} />
                 Talk

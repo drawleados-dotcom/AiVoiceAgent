@@ -89,7 +89,7 @@ class EmailSettingsIn(BaseModel):
         _, addr = parseaddr(v)
         local, _, domain = addr.rpartition("@")
         if not local or "." not in domain:
-            raise ValueError("Enter an email address, e.g. AIOS <no-reply@example.com> or no-reply@example.com.")
+            raise ValueError("Enter an email address, e.g. Ai Voice Vision <no-reply@example.com> or no-reply@example.com.")
         return v
 
 

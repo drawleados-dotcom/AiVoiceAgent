@@ -27,7 +27,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="AIOS API",
+        title="Ai Voice Vision API",
         version=settings.app_version,
         lifespan=lifespan,
         docs_url=None if settings.is_production else "/api/docs",

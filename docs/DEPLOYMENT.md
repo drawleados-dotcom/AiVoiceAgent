@@ -69,7 +69,7 @@ SMTP_HOST=<smtp server>
 SMTP_PORT=587
 SMTP_USERNAME=<user>
 SMTP_PASSWORD=<password>
-SMTP_FROM=AIOS <no-reply@<domain>>
+SMTP_FROM=Ai Voice Vision <no-reply@<domain>>
 SMTP_SECURITY=starttls
 ```
 

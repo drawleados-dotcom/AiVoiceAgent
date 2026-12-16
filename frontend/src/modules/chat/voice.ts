@@ -73,13 +73,13 @@ function micProblemMessage(problem: MicProblem): string {
   const ua = navigator.userAgent;
   switch (problem) {
     case "insecure":
-      return "The microphone only works when AIOS is opened over https.";
+      return "The microphone only works when Ai Voice Vision is opened over https.";
     case "embedded":
-      return "This window isn't allowed to use the microphone. Open AIOS in its own Chrome or Edge tab.";
+      return "This window isn't allowed to use the microphone. Open Ai Voice Vision in its own Chrome or Edge tab.";
     case "blocked":
       return "The microphone is blocked for this site. Click the icon to the left of the web address, set Microphone to Allow, then try again.";
     case "dismissed":
-      return "AIOS needs your microphone to hear you. Try again and choose Allow when the browser asks. If it doesn't ask, click the icon to the left of the web address and set Microphone to Allow.";
+      return "Ai Voice Vision needs your microphone to hear you. Try again and choose Allow when the browser asks. If it doesn't ask, click the icon to the left of the web address and set Microphone to Allow.";
     case "refused":
       return "The browser refused the microphone. Reload the page and try again.";
     case "system":
@@ -104,8 +104,8 @@ export async function checkMic(probe = false): Promise<string | null> {
 }
 
 const SPEECH_ERRORS: Record<string, string> = {
-  "not-allowed": "This browser won't run speech recognition. Open AIOS in Chrome or Edge to talk.",
-  "service-not-allowed": "This browser doesn't offer speech recognition. Open AIOS in Chrome or Edge to talk.",
+  "not-allowed": "This browser won't run speech recognition. Open Ai Voice Vision in Chrome or Edge to talk.",
+  "service-not-allowed": "This browser doesn't offer speech recognition. Open Ai Voice Vision in Chrome or Edge to talk.",
   "audio-capture": "No microphone was found. Connect one and try again.",
   network: "The browser's speech service couldn't be reached. Check your connection, or use Chrome or Edge.",
   "language-not-supported": "This browser can't recognise that language. Switch the language, or use Chrome or Edge.",
