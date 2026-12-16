@@ -1,14 +1,15 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, MessageCircle, Phone, PhoneIncoming, PhoneOff, PhoneOutgoing } from "lucide-react";
+import { FileText, MessageCircle, Phone, PhoneIncoming, PhoneOff, PhoneOutgoing, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
-import { Select } from "@/components/ui/Form";
+import { Checkbox, Select } from "@/components/ui/Form";
 import { IconAction } from "@/components/ui/IconAction";
 import { Page, Toolbar } from "@/components/ui/Page";
 import { Table, td, th } from "@/components/ui/Table";
 import { useInterval } from "@/hooks/useInterval";
 import { useResource } from "@/hooks/useResource";
+import { DeleteCallsModal } from "@/modules/voice/DeleteCallsModal";
 import { CallStatusBadge, FollowupBadge, isLiveCall, PlaceCallModal } from "@/modules/voice/shared";
 import { voiceApi } from "@/services/voice";
 import { useAuthStore } from "@/stores/authStore";
@@ -24,6 +25,8 @@ export default function CallHistory() {
   const [status, setStatus] = useState("");
   const [direction, setDirection] = useState("");
   const [calling, setCalling] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
 
   const agents = useResource(voiceApi.agents);
   const overview = useResource(voiceApi.overview);
@@ -47,13 +50,36 @@ export default function CallHistory() {
 
   const telephony = overview.data?.pipeline.telephony;
 
+  // Only rows on screen count as selected, so a filter never hides a call that would be deleted.
+  const rows = calls.data ?? [];
+  const selected = rows.filter((c) => ticked.has(c.id)).map((c) => c.id);
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+  const toggle = (id: number) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
   return (
     <Page>
       <Toolbar
         actions={
-          <Button variant="primary" icon={Phone} onClick={() => setCalling(true)} disabled={telephony === false} title={telephony === false ? "Connect Exotel in Voice Settings first" : undefined}>
-            New call
-          </Button>
+          <>
+            <Button
+              variant={selected.length ? "danger" : "secondary"}
+              size={selected.length ? "md" : "icon"}
+              icon={Trash2}
+              onClick={() => setDeleting(true)}
+              aria-label={selected.length ? `Delete ${selected.length} selected` : "Delete call history"}
+              title="Delete call history"
+            >
+              {selected.length ? `Delete (${selected.length})` : null}
+            </Button>
+            <Button variant="primary" icon={Phone} onClick={() => setCalling(true)} disabled={telephony === false} title={telephony === false ? "Connect Exotel in Voice Settings first" : undefined}>
+              New call
+            </Button>
+          </>
         }
       >
         <Select value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent" className="sm:w-48">
@@ -90,9 +116,20 @@ export default function CallHistory() {
           description={telephony === false ? "Connect Exotel in Voice Settings to make and answer calls." : "Calls appear here as soon as they start."}
         />
       ) : (
-        <Table minWidth={900}>
+        <Table minWidth={940}>
           <thead>
             <tr>
+              <th className={`${th} w-10 pr-0`}>
+                <Checkbox
+                  aria-label="Select all calls"
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = selected.length > 0 && !allSelected;
+                  }}
+                  onChange={() => setTicked(new Set(allSelected ? [] : rows.map((c) => c.id)))}
+                  className="-m-2 p-2 align-middle"
+                />
+              </th>
               <th className={th}>Started</th>
               <th className={th}>Agent</th>
               <th className={th}>Direction</th>
@@ -104,10 +141,13 @@ export default function CallHistory() {
             </tr>
           </thead>
           <tbody>
-            {calls.data.map((c) => {
+            {rows.map((c) => {
               const customer = c.direction === "inbound" ? c.from_number : c.to_number;
               return (
-                <tr key={c.id} className="hover:bg-surface/50">
+                <tr key={c.id} className={ticked.has(c.id) ? "bg-accent-soft/40" : "hover:bg-surface/50"}>
+                  <td className={`${td} pr-0`}>
+                    <Checkbox aria-label={`Select call with ${customer}, ${formatDateTime(c.started_at)}`} checked={ticked.has(c.id)} onChange={() => toggle(c.id)} className="-m-2 p-2 align-middle" />
+                  </td>
                   <td className={`${td} whitespace-nowrap`}>{formatDateTime(c.started_at)}</td>
                   <td className={td}>{c.agent_name ?? <span className="text-muted">—</span>}</td>
                   <td className={td}>
@@ -144,6 +184,16 @@ export default function CallHistory() {
         </Table>
       )}
 
+      {deleting && (
+        <DeleteCallsModal
+          selected={selected}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            setTicked(new Set());
+            void calls.reload();
+          }}
+        />
+      )}
       <PlaceCallModal open={calling} onClose={() => setCalling(false)} onPlaced={() => void calls.reload()} />
     </Page>
   );

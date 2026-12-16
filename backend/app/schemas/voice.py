@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.common import ORMModel
 
@@ -73,6 +73,37 @@ class CallDetail(CallOut):
 class OutboundCallRequest(BaseModel):
     agent_id: int
     to_number: str = Field(min_length=5, max_length=40)
+
+
+# Keeps the day's start and end inside what datetime can hold in any timezone.
+FIRST_DAY = date(2000, 1, 1)
+LAST_DAY = date(2100, 12, 31)
+
+
+class CallDeleteRequest(BaseModel):
+    """Which calls to delete: exactly one of `ids`, `day` or `all`."""
+
+    ids: list[int] | None = Field(default=None, min_length=1, max_length=500)
+    # A calendar day in the application timezone, as shown in Call History.
+    day: date | None = Field(default=None, ge=FIRST_DAY, le=LAST_DAY)
+    all: bool = False
+
+    @model_validator(mode="after")
+    def _one_choice(self) -> "CallDeleteRequest":
+        if (self.ids is not None) + (self.day is not None) + self.all != 1:
+            raise ValueError("Choose selected calls, a date or the whole history.")
+        return self
+
+
+class CallDeleteOut(BaseModel):
+    deleted: int
+    # Calls still being set up or in progress, which are never deleted.
+    skipped: int
+
+
+class CallCountOut(BaseModel):
+    deletable: int
+    in_progress: int
 
 
 ExotelHost = Literal["api.exotel.com", "api.in.exotel.com"]

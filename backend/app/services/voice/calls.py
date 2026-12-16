@@ -3,11 +3,11 @@ Exotel status callbacks, and the work done after a call (summary, WhatsApp follo
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app.database.base import utcnow
@@ -24,6 +24,7 @@ log = logging.getLogger("aios.voice")
 
 FINAL = {"completed", "failed", "busy", "no_answer"}
 MISSED = {"failed", "busy", "no_answer"}
+LIVE = ("queued", "ringing", "in_progress")
 EXOTEL_STATUS = {
     "completed": "completed",
     "failed": "failed",
@@ -71,6 +72,13 @@ class StreamContext:
 
 def customer_number(call: CallRecord) -> str:
     return call.to_number if call.direction == "outbound" else call.from_number
+
+
+def _app_timezone(db: Session) -> ZoneInfo:
+    try:
+        return ZoneInfo(str(get_setting(db, "application").get("timezone") or "Asia/Kolkata"))
+    except Exception:  # noqa: BLE001 - unknown zone name
+        return ZoneInfo("Asia/Kolkata")
 
 
 def _snapshot(agent: VoiceAgent) -> AgentSnapshot:
@@ -270,10 +278,6 @@ def attach_stream(call_sid: str, from_number: str, to_number: str, custom: dict[
         db.commit()
 
         contact = whatsapp_link.find_contact(db, number)
-        try:
-            tz = ZoneInfo(str(get_setting(db, "application").get("timezone") or "Asia/Kolkata"))
-        except Exception:  # noqa: BLE001 - unknown zone name
-            tz = ZoneInfo("Asia/Kolkata")
         return StreamContext(
             call_id=call.id,
             direction=call.direction,
@@ -281,7 +285,7 @@ def attach_stream(call_sid: str, from_number: str, to_number: str, custom: dict[
             agent=_snapshot(agent),
             contact_name=contact.name if contact else "",
             whatsapp_history=whatsapp_link.recent_messages(db, contact) if contact else [],
-            local_time=datetime.now(tz).strftime("%A %d %B %Y, %I:%M %p"),
+            local_time=datetime.now(_app_timezone(db)).strftime("%A %d %B %Y, %I:%M %p"),
             max_call_seconds=int(vs.get("max_call_minutes") or 10) * 60,
             silence_timeout=int(vs.get("silence_timeout_seconds") or 8),
         )
@@ -433,3 +437,47 @@ def after_call(call_id: int) -> None:
                 call.followup_status = "failed"
                 call.followup_detail = "Unexpected error. See the server log."
                 db.commit()
+
+
+# ---------- Deleting history ----------
+
+
+def _in_progress(db: Session) -> ColumnElement[bool]:
+    """Calls that may still be running. A call left "queued" or "in progress" for longer than
+    any call can last (its status callback never came) no longer counts, so it can be deleted."""
+    longest = int(get_setting(db, "voice").get("max_call_minutes") or 10)
+    return and_(CallRecord.status.in_(LIVE), CallRecord.created_at >= utcnow() - timedelta(minutes=longest + 15))
+
+
+def _scope(db: Session, ids: list[int] | None, day: date | None) -> ColumnElement[bool]:
+    """The chosen calls; neither ids nor a day means the whole history."""
+    if ids is not None:
+        return CallRecord.id.in_(ids)
+    if day is not None:
+        tz = _app_timezone(db)
+        return and_(
+            CallRecord.started_at >= datetime.combine(day, time.min, tz),
+            CallRecord.started_at < datetime.combine(day + timedelta(days=1), time.min, tz),
+        )
+    return true()
+
+
+def count_calls(db: Session, *, ids: list[int] | None = None, day: date | None = None) -> tuple[int, int]:
+    """(calls that can be deleted, calls still in progress)"""
+    scope, live = _scope(db, ids, day), _in_progress(db)
+    count = select(func.count(CallRecord.id)).where(scope)
+    return db.scalar(count.where(~live)) or 0, db.scalar(count.where(live)) or 0
+
+
+def delete_calls(db: Session, *, ids: list[int] | None = None, day: date | None = None, user_id: int | None) -> tuple[int, int]:
+    """Delete calls and their transcripts. Returns (deleted, skipped because still in progress)."""
+    scope, live = _scope(db, ids, day), _in_progress(db)
+    skipped = db.scalar(select(func.count(CallRecord.id)).where(scope, live)) or 0
+    chosen = select(CallRecord.id).where(scope, ~live)
+    db.execute(delete(CallTranscript).where(CallTranscript.call_id.in_(chosen)).execution_options(synchronize_session=False))
+    deleted = db.execute(delete(CallRecord).where(scope, ~live).execution_options(synchronize_session=False)).rowcount
+    if deleted:
+        which = "selected in Call History" if ids is not None else f"from {day.isoformat()}" if day else "(whole history)"
+        log_activity(db, "voice", "calls_deleted", f"Deleted {deleted} call{'' if deleted == 1 else 's'} {which}", user_id=user_id)
+    db.commit()
+    return deleted, skipped

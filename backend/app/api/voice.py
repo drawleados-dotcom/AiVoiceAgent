@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, WebSocket
@@ -16,7 +17,12 @@ from app.integrations.voice import live_available, live_models, pipeline_status
 from app.models.user import User
 from app.models.voice import CallRecord, CallTranscript, VoiceAgent
 from app.schemas.voice import (
+    FIRST_DAY,
+    LAST_DAY,
     AgentPerformance,
+    CallCountOut,
+    CallDeleteOut,
+    CallDeleteRequest,
     CallDetail,
     CallOut,
     OutboundCallRequest,
@@ -179,6 +185,23 @@ def list_calls(
     rows = db.scalars(q.order_by(CallRecord.started_at.desc().nulls_last(), CallRecord.id.desc()).limit(500)).unique()
     contacts = contact_index(db)
     return [call_out(c, c.id in transcript_ids, contacts) for c in rows]
+
+
+@router.get("/calls/count", response_model=CallCountOut)
+def count_calls(
+    day: date | None = Query(default=None, ge=FIRST_DAY, le=LAST_DAY),
+    _: User = Manage,
+    db: Session = Depends(get_db),
+) -> CallCountOut:
+    """How many calls deleting a day (or, without one, the whole history) would remove."""
+    deletable, in_progress = voice_calls.count_calls(db, day=day)
+    return CallCountOut(deletable=deletable, in_progress=in_progress)
+
+
+@router.post("/calls/delete", response_model=CallDeleteOut)
+def delete_calls(payload: CallDeleteRequest, user: User = Manage, db: Session = Depends(get_db)) -> CallDeleteOut:
+    deleted, skipped = voice_calls.delete_calls(db, ids=payload.ids, day=payload.day, user_id=user.id)
+    return CallDeleteOut(deleted=deleted, skipped=skipped)
 
 
 @router.get("/calls/{call_id}", response_model=CallDetail)

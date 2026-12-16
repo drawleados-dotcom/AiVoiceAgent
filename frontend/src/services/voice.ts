@@ -1,5 +1,5 @@
 import { api } from "@/services/api";
-import type { Call, CallDetail, TelephonySettings, TelephonySettingsInput, VoiceAgent, VoiceAgentInput, VoiceOverview } from "@/types/voice";
+import type { Call, CallDeleteInput, CallDetail, TelephonySettings, TelephonySettingsInput, VoiceAgent, VoiceAgentInput, VoiceOverview } from "@/types/voice";
 
 export const voiceApi = {
   overview: () => api.get<VoiceOverview>("/voice/overview").then((r) => r.data),
@@ -10,6 +10,11 @@ export const voiceApi = {
   calls: (params: { agent_id?: number; status?: string; direction?: string; with_transcript?: boolean } = {}) =>
     api.get<Call[]>("/calls", { params }).then((r) => r.data),
   call: (id: number) => api.get<CallDetail>(`/calls/${id}`).then((r) => r.data),
+  /** Calls on a day (YYYY-MM-DD, app timezone), or in the whole history. */
+  countCalls: (day?: string) =>
+    api.get<{ deletable: number; in_progress: number }>("/calls/count", { params: { day } }).then((r) => r.data),
+  /** Calls still in progress are skipped. */
+  deleteCalls: (input: CallDeleteInput) => api.post<{ deleted: number; skipped: number }>("/calls/delete", input).then((r) => r.data),
   /** The agent phones this number through Exotel. */
   placeCall: (agent_id: number, to_number: string) => api.post<Call>("/calls", { agent_id, to_number }).then((r) => r.data),
 

@@ -45,6 +45,9 @@ export interface Call {
   conversation_id: number | null;
 }
 
+/** Which calls to delete: the given ones, one day (YYYY-MM-DD, app timezone), or all. */
+export type CallDeleteInput = { ids: number[] } | { day: string } | { all: true };
+
 export interface TranscriptLine {
   id: number;
   speaker: "agent" | "caller";
