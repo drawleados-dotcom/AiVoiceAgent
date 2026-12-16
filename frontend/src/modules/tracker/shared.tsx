@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { CircleCheck, Circle, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, DatePicker, Field, Input, Select, Textarea } from "@/components/ui/Form";
@@ -10,7 +10,7 @@ import { useTrackerStore } from "@/stores/trackerStore";
 import type { Project, ProjectInput, Task, TaskInput } from "@/types/tracker";
 import { cn } from "@/utils/cn";
 import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES, priorityMeta, projectStatusMeta, taskStatusMeta } from "@/utils/constants";
-import { todayKey } from "@/utils/format";
+import { formatDateOnly, formatDateTime, todayKey } from "@/utils/format";
 
 /** Loads tracker data on mount; refreshes in the background when already loaded. */
 export function useTracker() {
@@ -293,6 +293,68 @@ export function TaskModal({
           {(id) => <Textarea id={id} rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} />}
         </Field>
       </div>
+    </Modal>
+  );
+}
+
+function Detail({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{children}</dd>
+    </div>
+  );
+}
+
+/** Everything about a task, read-only. */
+export function TaskViewModal({ taskId, onClose }: { taskId: number | null; onClose: () => void }) {
+  const { projects, users, tasks } = useTrackerStore();
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task) return null;
+  const done = task.subtasks.filter((s) => s.is_done).length;
+
+  return (
+    <Modal open onClose={onClose} title={`${task.code} · View task`} size="lg" footer={<Button onClick={onClose}>Close</Button>}>
+      <h3 className="break-words text-base font-semibold text-ink">{task.title}</h3>
+      <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <Detail label="Status">
+          <TaskStatusBadge status={task.status} />
+        </Detail>
+        <Detail label="Priority">
+          <PriorityLabel priority={task.priority} className="h-6 text-sm" />
+        </Detail>
+        <Detail label="Project">{projects.find((p) => p.id === task.project_id)?.name ?? "—"}</Detail>
+        <Detail label="Assignee">{users.find((u) => u.id === task.assignee_id)?.name ?? "—"}</Detail>
+        <Detail label="Start date">{formatDateOnly(task.start_date)}</Detail>
+        <Detail label="Due date">
+          <span className={cn(isOverdue(task) && "font-medium text-danger")}>{formatDateOnly(task.due_date)}</span>
+        </Detail>
+        <Detail label="Created">{formatDateTime(task.created_at)}</Detail>
+        <Detail label="Last updated">{formatDateTime(task.updated_at)}</Detail>
+        {task.completed_at && <Detail label="Completed">{formatDateTime(task.completed_at)}</Detail>}
+        <Detail label="Description" className="col-span-full">
+          {task.description || "—"}
+        </Detail>
+        {task.subtasks.length > 0 && (
+          <Detail label={`Subtasks (${done}/${task.subtasks.length})`} className="col-span-full">
+            <ul className="flex flex-col gap-1.5">
+              {task.subtasks.map((s) => (
+                <li key={s.id} className="flex items-start gap-2">
+                  {s.is_done ? (
+                    <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Done" />
+                  ) : (
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-subtle" aria-label="Not done" />
+                  )}
+                  <span className={cn("min-w-0 break-words", s.is_done && "text-muted line-through")}>{s.title}</span>
+                </li>
+              ))}
+            </ul>
+          </Detail>
+        )}
+        <Detail label="Notes" className="col-span-full">
+          {task.notes || "—"}
+        </Detail>
+      </dl>
     </Modal>
   );
 }

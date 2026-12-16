@@ -6,10 +6,9 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState, ErrorState, PageLoader } from "@/components/ui/Feedback";
 import { SearchInput, Select } from "@/components/ui/Form";
 import { Page, Toolbar } from "@/components/ui/Page";
-import { Table } from "@/components/ui/Table";
 import { useDebounced } from "@/hooks/useDebounced";
-import { TASK_TABLE_WIDTH, TaskRow, TaskTableHead, sortTasks, toggleSort, type TaskSort } from "@/modules/tracker/TaskTable";
-import { TaskModal, useTracker } from "@/modules/tracker/shared";
+import { TaskRow, TaskTable, sortTasks, toggleSort, type TaskSort } from "@/modules/tracker/TaskTable";
+import { TaskModal, TaskViewModal, useTracker } from "@/modules/tracker/shared";
 import { toast } from "@/stores/toastStore";
 import type { Task } from "@/types/tracker";
 import { PRIORITIES, TASK_STATUSES } from "@/utils/constants";
@@ -25,6 +24,7 @@ export default function Tasks() {
   const [assignee, setAssignee] = useState("");
   const [sort, setSort] = useState<TaskSort>({ key: "code", dir: "desc" });
   const [modal, setModal] = useState<{ open: boolean; taskId: number | null }>({ open: params.get("new") === "1", taskId: null });
+  const [viewing, setViewing] = useState<number | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);
 
   useEffect(() => {
@@ -140,14 +140,17 @@ export default function Tasks() {
           }
         />
       ) : (
-        <Table minWidth={TASK_TABLE_WIDTH}>
-          <TaskTableHead sort={sort} onSort={(key) => setSort((s) => toggleSort(s, key))} />
-          <tbody>
-            {rows.map((t) => (
-              <TaskRow key={t.id} task={t} onEdit={() => setModal({ open: true, taskId: t.id })} onDelete={() => setRemoving(t)} />
-            ))}
-          </tbody>
-        </Table>
+        <TaskTable sort={sort} onSort={(key) => setSort((s) => toggleSort(s, key))}>
+          {rows.map((t) => (
+            <TaskRow
+              key={t.id}
+              task={t}
+              onView={() => setViewing(t.id)}
+              onEdit={() => setModal({ open: true, taskId: t.id })}
+              onDelete={() => setRemoving(t)}
+            />
+          ))}
+        </TaskTable>
       )}
 
       <TaskModal
@@ -156,6 +159,7 @@ export default function Tasks() {
         defaults={project && project !== "none" ? { project_id: Number(project) } : undefined}
         onClose={closeModal}
       />
+      <TaskViewModal taskId={viewing} onClose={() => setViewing(null)} />
       <ConfirmDialog
         open={!!removing}
         onClose={() => setRemoving(null)}
