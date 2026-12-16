@@ -19,6 +19,7 @@ export interface DatePickerProps {
   id?: string;
   className?: string;
   disabled?: boolean;
+  iconOnly?: boolean;
   placeholder?: string;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
@@ -55,6 +56,7 @@ export function DatePicker({
   id,
   className,
   disabled,
+  iconOnly = false,
   placeholder = "Select date",
   "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
@@ -185,6 +187,7 @@ export function DatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
+        title={iconOnly ? ariaLabel : undefined}
         aria-invalid={ariaInvalid || undefined}
         disabled={disabled}
         onClick={() => (open ? close() : show())}
@@ -195,13 +198,16 @@ export function DatePicker({
           }
         }}
         className={cn(
+          iconOnly ? "flex h-10 w-full items-center justify-center rounded-md hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent" :
           "flex h-10 w-full items-center gap-2 rounded-md border bg-white pl-3 pr-2.5 text-left text-base text-ink transition-colors sm:text-sm",
           "hover:border-gray-300 focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15",
           "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-danger",
           open ? "border-accent ring-2 ring-accent/15" : "border-line",
         )}
       >
-        <span className={cn("min-w-0 flex-1 truncate", !selected && "text-subtle")}>{selected ? formatDateOnly(selected) : placeholder}</span>
+        {!iconOnly && (
+          <span className={cn("min-w-0 flex-1 truncate", !selected && "text-subtle")}>{selected ? formatDateOnly(selected) : placeholder}</span>
+        )}
         <CalendarDays className={cn("h-4 w-4 shrink-0", open ? "text-accent" : "text-muted")} strokeWidth={1.8} />
       </button>
 

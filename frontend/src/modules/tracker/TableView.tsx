@@ -12,7 +12,7 @@ import { toast } from "@/stores/toastStore";
 import type { Task, TaskInput, TaskStatus } from "@/types/tracker";
 import { cn } from "@/utils/cn";
 import { TASK_STATUSES } from "@/utils/constants";
-import { addDays, dateKeyOf, todayKey } from "@/utils/format";
+import { addDays, dateKeyOf, formatDateOnly, todayKey } from "@/utils/format";
 
 const DATE_FILTERS = [
   { value: "", label: "Date filter" },
@@ -35,6 +35,8 @@ function createdRange(filter: string, from: string, to: string): [string, string
       return [addDays(today, -6), today];
     case "30d":
       return [addDays(today, -29), today];
+    case "single":
+      return [from, from];
     case "custom":
       return from && to && to < from ? [to, from] : [from, to];
     default:
@@ -48,9 +50,10 @@ export default function TableView() {
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [singleDate, setSingleDate] = useState("");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [from, to] = createdRange(dateFilter, customFrom, customTo);
+  const [from, to] = createdRange(dateFilter, dateFilter === "single" ? singleDate : customFrom, customTo);
   const [sort, setSort] = useState<TaskSort>({ key: "due_date", dir: "asc" });
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
   const [modal, setModal] = useState<{ open: boolean; taskId: number | null; defaults?: Partial<TaskInput> }>({ open: false, taskId: null });
@@ -98,13 +101,31 @@ export default function TableView() {
         }
       >
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks" className="sm:w-56" aria-label="Search tasks" />
-        <Select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="sm:w-48" aria-label="Created date">
-          {DATE_FILTERS.map((d) => (
-            <option key={d.value} value={d.value}>
-              {d.label}
-            </option>
-          ))}
-        </Select>
+        <div className="relative sm:w-60">
+          <Select
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="[&>button]:pl-10"
+            aria-label="Created date"
+          >
+            {DATE_FILTERS.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+            {dateFilter === "single" && <option value="single">{formatDateOnly(singleDate)}</option>}
+          </Select>
+          <DatePicker
+            iconOnly
+            aria-label="Pick a creation date"
+            className="absolute! inset-y-0 left-0 w-10"
+            value={dateFilter === "single" ? singleDate : ""}
+            onChange={({ target }) => {
+              setSingleDate(target.value);
+              setDateFilter(target.value ? "single" : "");
+            }}
+          />
+        </div>
         {dateFilter === "custom" && (
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <DatePicker value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} placeholder="From" className="sm:w-36" aria-label="Created from" />
@@ -131,6 +152,7 @@ export default function TableView() {
               onClick={() => {
                 setQ("");
                 setDateFilter("");
+                setSingleDate("");
                 setCustomFrom("");
                 setCustomTo("");
                 setProject("");
