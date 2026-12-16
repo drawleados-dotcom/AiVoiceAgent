@@ -101,11 +101,11 @@ export default function TableView() {
         }
       >
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks" className="sm:w-56" aria-label="Search tasks" />
-        <div className="relative sm:w-60">
+        <div className="flex items-center gap-2">
           <Select
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="[&>button]:pl-10"
+            className="min-w-0 flex-1 sm:w-52 sm:flex-none"
             aria-label="Created date"
           >
             {DATE_FILTERS.map((d) => (
@@ -118,7 +118,7 @@ export default function TableView() {
           <DatePicker
             iconOnly
             aria-label="Pick a creation date"
-            className="absolute! inset-y-0 left-0 w-10"
+            className="w-10 shrink-0"
             value={dateFilter === "single" ? singleDate : ""}
             onChange={({ target }) => {
               setSingleDate(target.value);

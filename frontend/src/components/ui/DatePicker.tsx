@@ -198,8 +198,8 @@ export function DatePicker({
           }
         }}
         className={cn(
-          iconOnly ? "flex h-10 w-full items-center justify-center rounded-md hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent" :
-          "flex h-10 w-full items-center gap-2 rounded-md border bg-white pl-3 pr-2.5 text-left text-base text-ink transition-colors sm:text-sm",
+          "flex h-10 w-full items-center rounded-md border bg-white text-ink transition-colors",
+          iconOnly ? "justify-center hover:bg-hover" : "gap-2 pl-3 pr-2.5 text-left text-base sm:text-sm",
           "hover:border-gray-300 focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15",
           "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-danger",
           open ? "border-accent ring-2 ring-accent/15" : "border-line",
