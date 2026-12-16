@@ -103,10 +103,11 @@ export default function TableView() {
                           className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-hover"
                         >
                           <ChevronDown className={cn("h-4 w-4 text-muted transition-transform", !open && "-rotate-90")} />
-                          <Badge tone={g.tone} dot>
+                          {/* Fixed widths keep the tags, counts and add buttons in straight columns. */}
+                          <Badge tone={g.tone} dot className="w-28">
                             {g.label}
                           </Badge>
-                          <span className="text-xs text-muted">{g.tasks.length}</span>
+                          <span className="min-w-8 text-center text-xs tabular-nums text-muted">{g.tasks.length}</span>
                         </button>
                         <button
                           type="button"
