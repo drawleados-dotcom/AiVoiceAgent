@@ -11,7 +11,7 @@ export const trackerApi = {
   tasks: () => api.get<Task[]>("/tasks").then((r) => r.data),
   createTask: (input: TaskInput & { subtasks?: { title: string; is_done?: boolean }[] }) =>
     api.post<Task>("/tasks", input).then((r) => r.data),
-  updateTask: (id: number, patch: Partial<TaskInput> & { position?: number }) =>
+  updateTask: (id: number, patch: Partial<TaskInput>) =>
     api.put<Task>(`/tasks/${id}`, patch).then((r) => r.data),
   deleteTask: (id: number) => api.delete(`/tasks/${id}`),
 

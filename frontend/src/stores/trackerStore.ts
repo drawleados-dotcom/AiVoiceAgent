@@ -18,7 +18,7 @@ interface TrackerState {
   updateProject: (id: number, input: ProjectInput) => Promise<Project>;
   deleteProject: (id: number) => Promise<void>;
   createTask: (input: TaskInput, subtasks?: string[]) => Promise<Task>;
-  updateTask: (id: number, patch: Partial<TaskInput> & { position?: number }) => Promise<Task>;
+  updateTask: (id: number, patch: Partial<TaskInput>) => Promise<Task>;
   deleteTask: (id: number) => Promise<void>;
   addSubtask: (taskId: number, title: string) => Promise<void>;
   updateSubtask: (subtask: Subtask) => Promise<void>;
@@ -82,7 +82,7 @@ export const useTrackerStore = create<TrackerState>((set, get) => ({
 
   updateTask: async (id, patch) => {
     const prev = get().tasks;
-    // Optimistic for status/position moves (Kanban drag and drop).
+    // Optimistic, so a status change moves the row at once.
     set({ tasks: prev.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
     try {
       const task = await trackerApi.updateTask(id, patch);

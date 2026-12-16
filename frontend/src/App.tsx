@@ -38,7 +38,7 @@ const OsSettingsPage = lazy(() => import("@/modules/os/OsSettingsPage"));
 const TrackerOverview = lazy(() => import("@/modules/tracker/TrackerOverview"));
 const TrackerProjects = lazy(() => import("@/modules/tracker/Projects"));
 const TrackerTasks = lazy(() => import("@/modules/tracker/Tasks"));
-const TrackerBoard = lazy(() => import("@/modules/tracker/KanbanBoard"));
+const TrackerTable = lazy(() => import("@/modules/tracker/TableView"));
 const TrackerCalendar = lazy(() => import("@/modules/tracker/CalendarView"));
 const TrackerActivity = lazy(() => import("@/modules/tracker/TrackerActivity"));
 
@@ -89,7 +89,7 @@ const TRACKER_TABS = [
   { to: "/tracker/overview", label: "Overview" },
   { to: "/tracker/projects", label: "Projects" },
   { to: "/tracker/tasks", label: "Tasks" },
-  { to: "/tracker/board", label: "Kanban Board" },
+  { to: "/tracker/table", label: "Table View" },
   { to: "/tracker/calendar", label: "Calendar" },
   { to: "/tracker/activity", label: "Activity" },
 ];
@@ -167,7 +167,9 @@ export default function App() {
               <Route path="overview" element={<TrackerOverview />} />
               <Route path="projects" element={<TrackerProjects />} />
               <Route path="tasks" element={<TrackerTasks />} />
-              <Route path="board" element={<TrackerBoard />} />
+              <Route path="table" element={<TrackerTable />} />
+              {/* The Kanban board became the Table View; keep old links working. */}
+              <Route path="board" element={<Navigate to="/tracker/table" replace />} />
               <Route path="calendar" element={<TrackerCalendar />} />
               <Route path="activity" element={<TrackerActivity />} />
             </Route>
