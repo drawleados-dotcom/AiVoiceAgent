@@ -372,20 +372,22 @@ def apply_status_callback(data: dict[str, Any]) -> tuple[int | None, bool]:
             db.commit()
             return call.id, False
 
+        # Exotel's "completed" only means the customer picked up. A call that failed here (the AI voice
+        # could not start, its agent was deleted) stays failed, and is not reported as not answered.
+        already_failed = status == "completed" and call.status == "failed"
         if not streamed:
-            # The AI never picked up: not answered, busy, failed, or answered without reaching the stream.
-            call.status = status
+            # The AI never talked: not answered, busy, failed, or answered without reaching the stream.
+            call.status = "failed" if status == "completed" else status
             call.ended_at = call.ended_at or utcnow()
             if status == "completed" and not call.error:
                 call.error = "The call was answered but never reached the AI voice stream."
-                call.status = "failed"
         elif call.status == "in_progress" and status != "completed":
             call.status = status
         duration = _int(data.get("ConversationDuration")) or _int(data.get("Duration"))
         if duration and not call.duration_seconds:
             call.duration_seconds = duration
         log_activity(db, "voice", "call_status", f"Exotel: call with {customer_number(call)} {status.replace('_', ' ')}", entity_type="call", entity_id=call.id)
-        if not streamed and call.status in MISSED:
+        if not streamed and not already_failed and call.status in MISSED:
             notify(
                 db,
                 pref_key="call_events",
