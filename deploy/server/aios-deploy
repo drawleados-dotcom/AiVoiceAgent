@@ -9,8 +9,10 @@
 #
 # It fast-forwards /opt/aivoiceagent to that commit, builds the frontend as the app user,
 # runs the database migrations, swaps the new build in, restarts the API and checks its
-# health. If any step fails, the previous code and frontend build are put back.
-# Every run is recorded in /var/log/aios-deploy.log.
+# health. Restarting cuts off live phone calls, so it first waits until the API is
+# carrying none (and dialling none), before the migrations and again before the restart,
+# for CALL_WAIT_MAX in all. If any step fails, or the calls keep going, the previous code
+# and frontend build are put back. Every run is recorded in /var/log/aios-deploy.log.
 
 set -Eeuo pipefail
 umask 022
@@ -19,6 +21,8 @@ APP_DIR=/opt/aivoiceagent
 APP_USER=aivoiceagent
 SERVICE=aivoiceagent-backend
 HEALTH_URL=http://127.0.0.1:8001/api/system/health
+LIVE_CALLS_URL=http://127.0.0.1:8001/api/voice/live-calls
+CALL_WAIT_MAX=$((12 * 60)) # seconds; a call lasts 10 minutes unless Voice Settings say longer
 SITE_HOST=aivoice.drawlead.com
 NPM_CACHE=/var/cache/aios-deploy/npm
 LOG_FILE=/var/log/aios-deploy.log
@@ -68,6 +72,31 @@ as_app() {
     npm_config_cache="$NPM_CACHE" "$@"
 }
 
+# Waits until the running API carries no call and dials none (it answers
+# {"streams":0,"dialling":0}), until calls_wait_until at the latest. An API that cannot
+# say (one from before this check, or one that is down) is not waited for.
+wait_for_no_calls() {
+  local reply noted=0
+  local idle='"streams":[[:space:]]*0[,}]' none_dialling='"dialling":[[:space:]]*0[,}]'
+  while :; do
+    if ! reply=$(curl -fs --max-time 5 -H "Host: $SITE_HOST" "$LIVE_CALLS_URL"); then
+      log "the running API does not report its calls; going on without waiting"
+      return 0
+    fi
+    if [[ $reply =~ $idle && $reply =~ $none_dialling ]]; then
+      ((noted == 0)) || log "no calls are going now"
+      return 0
+    fi
+    ((SECONDS < calls_wait_until)) ||
+      fail "calls were still going after $((CALL_WAIT_MAX / 60)) minutes ($reply); deploy again later"
+    if ((SECONDS >= noted)); then
+      log "waiting for live calls to end before restarting: $reply"
+      noted=$((SECONDS + 60))
+    fi
+    sleep 5
+  done
+}
+
 # 1. Receive the bundle (stdin) and check it.
 head -c $((MAX_BUNDLE_BYTES + 1)) >"$work/deploy.bundle"
 size=$(stat -c %s "$work/deploy.bundle")
@@ -111,11 +140,17 @@ rm -rf frontend/dist.new
 [[ -f frontend/dist.new/index.html ]] || fail "the frontend build produced no index.html"
 stage=built
 
-# 5. Database migrations, as the app user (it reads backend/.env like the service does).
+# 5. Once no call is going, the database migrations, as the app user (it reads backend/.env
+#    like the service does). Waiting first means that calls which keep going leave the
+#    database as it was.
+calls_wait_until=$((SECONDS + CALL_WAIT_MAX))
+wait_for_no_calls
 log "running database migrations"
 (cd backend && as_app .venv/bin/alembic upgrade head)
 
-# 6. Switch the frontend build and restart the API.
+# 6. Once no call is going (one may have started meanwhile), switch the frontend build and
+#    restart the API.
+wait_for_no_calls
 log "switching to the new frontend build"
 rm -rf frontend/dist.prev
 mv frontend/dist frontend/dist.prev

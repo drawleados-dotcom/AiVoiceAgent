@@ -316,6 +316,22 @@ async def exotel_status(token: str, request: Request, background: BackgroundTask
     return {"ok": True}
 
 
+def _from_this_server(request: Request) -> bool:
+    """Made on the server itself, not passed on by nginx (which always adds these headers)."""
+    host = request.client.host if request.client else ""
+    proxied = any(h in request.headers for h in ("x-forwarded-for", "x-real-ip", "forwarded"))
+    return host in ("127.0.0.1", "::1") and not proxied
+
+
+@router.get("/voice/live-calls", include_in_schema=False)
+def live_calls(request: Request, db: Session = Depends(get_db)) -> dict[str, int]:
+    """Calls a restart would cut off, for the deploy script on the server, which waits until
+    there are none. Not available through nginx."""
+    if not _from_this_server(request):
+        raise not_found()
+    return {"streams": CallBridge.active, "dialling": voice_calls.dialling_count(db)}
+
+
 @router.websocket("/voice/exotel/stream/{token}")
 async def exotel_stream(websocket: WebSocket, token: str) -> None:
     if not telephony_settings.token_ok(token):

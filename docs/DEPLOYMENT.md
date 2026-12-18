@@ -87,9 +87,12 @@ Pushing to `main` on GitHub deploys automatically, through `.github/workflows/de
 2. **Deploy to production** runs only for `main`, after the build passes. It sends the commit as a git bundle over SSH to the server user `aiosdeploy`, whose key can run nothing but `deploy <commit id>`. On the server, `/usr/local/sbin/aios-deploy` (source: `deploy/server/aios-deploy`) then:
    - refuses to deploy if the commit is not a fast-forward of the deployed one, or if the server checkout has local changes;
    - installs backend requirements (wheels only) or frontend packages, but only when their files changed;
-   - builds the frontend into `dist.new` and runs migrations, both as the app user;
-   - swaps in the new build (the previous one stays in `dist.prev`), restarts the API and checks `/api/system/health`;
+   - builds the frontend into `dist.new`, as the app user;
+   - waits until no phone call is going, because restarting the API cuts live calls off. It asks the running API (`/api/voice/live-calls`, answered only on the server itself, not through nginx) for the calls it is carrying and the outgoing calls still ringing. It waits before the migrations and again before the restart, for 12 minutes in all; if calls are still going then, the deploy fails and the previous version keeps running, so run it again later;
+   - runs migrations as the app user, swaps in the new build (the previous one stays in `dist.prev`), restarts the API and checks `/api/system/health`;
    - if any step fails, restores the previous code and build. Database migrations are not rolled back.
+
+   A call that comes in during the few seconds the API takes to restart still fails to connect.
 
    Every run is logged in `/var/log/aios-deploy.log`. To deploy again without a new commit, go to Actions → Build and deploy → Run workflow on `main`.
 

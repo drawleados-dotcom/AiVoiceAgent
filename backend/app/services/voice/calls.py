@@ -162,6 +162,21 @@ def place_outbound_call(db: Session, agent: VoiceAgent, to_number: str, *, user_
     return call
 
 
+def dialling_count(db: Session) -> int:
+    """Outgoing calls placed in the last two minutes that have not reached the stream yet: the
+    customer may still answer, and the stream connect then."""
+    return (
+        db.scalar(
+            select(func.count(CallRecord.id)).where(
+                CallRecord.direction == "outbound",
+                CallRecord.status.in_(("queued", "ringing")),
+                CallRecord.created_at >= utcnow() - timedelta(minutes=2),
+            )
+        )
+        or 0
+    )
+
+
 def recent_calls_to(db: Session, number: str, since: datetime) -> int:
     key = phone_key(number)
     if len(key) < 7:

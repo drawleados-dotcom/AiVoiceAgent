@@ -90,6 +90,8 @@ def greeting_note(ctx: StreamContext) -> str:
 
 
 class CallBridge:
+    active = 0  # call streams this process is carrying now: a restart would cut them off
+
     def __init__(self, ws: WebSocket):
         self.ws = ws
         self.stream_sid = ""
@@ -126,6 +128,13 @@ class CallBridge:
     # ---------- lifecycle ----------
 
     async def run(self) -> None:
+        CallBridge.active += 1
+        try:
+            await self._run()
+        finally:
+            CallBridge.active -= 1
+
+    async def _run(self) -> None:
         await self.ws.accept()
         start = await self._wait_start()
         if start is None:
